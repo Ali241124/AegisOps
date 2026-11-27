@@ -16,6 +16,7 @@ services:
       - JWT_SECRET=${AEGIS_JWT_SECRET:-aegisops-change-me-in-production}
       - JAEGER_ENABLED=true
       - JAEGER_OTLP_ENDPOINT=http://jaeger:4317
+      - DATABASE_URL=postgresql://aegisops:${POSTGRES_PASSWORD:-aegisops-db-secret}@postgres:5432/aegisops
     depends_on:
       target-model:
         condition: service_healthy
@@ -23,6 +24,8 @@ services:
         condition: service_healthy
       jaeger:
         condition: service_started
+      postgres:
+        condition: service_healthy
     networks:
       - aegis-net
     restart: unless-stopped
@@ -63,11 +66,27 @@ services:
       - "9090:9090"
     volumes:
       - ../prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
       - '--web.console.libraries=/usr/share/prometheus/console_libraries'
       - '--web.console.templates=/usr/share/prometheus/consoles'
+    networks:
+      - aegis-net
+    restart: unless-stopped
+
+  # ── Observability: Alertmanager ──────────────────────────────────────────────
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: aegisops-alertmanager
+    ports:
+      - "9093:9093"
+    volumes:
+      - ../prometheus/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
     networks:
       - aegis-net
     restart: unless-stopped
@@ -110,6 +129,31 @@ services:
       timeout: 5s
       retries: 5
 
+  # ── Persistence: PostgreSQL Database ─────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: aegisops-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=aegisops
+      - POSTGRES_USER=aegisops
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-aegisops-db-secret}
+    volumes:
+      - aegisops-pgdata:/var/lib/postgresql/data
+    networks:
+      - aegis-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aegisops -d aegisops"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 networks:
   aegis-net:
     driver: bridge
+
+volumes:
+  aegisops-pgdata:
+    driver: local

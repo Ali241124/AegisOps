@@ -1,0 +1,179 @@
+groups:
+  # ── Infrastructure Alerts ──────────────────────────────────────────────────
+  - name: aegisops.infrastructure
+    interval: 15s
+    rules:
+
+      - alert: HighCPUUtilization
+        expr: aegisops_cpu_usage_percent > 85
+        for: 1m
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "High CPU usage on AegisOps platform"
+          description: "CPU usage is {{ $value | printf \"%.1f\" }}% — above 85% threshold for 1 minute."
+          runbook: "https://aegisops.internal/runbooks/high-cpu"
+
+      - alert: CriticalCPUUtilization
+        expr: aegisops_cpu_usage_percent > 95
+        for: 30s
+        labels:
+          severity: critical
+          team: ops
+        annotations:
+          summary: "CRITICAL: CPU near saturation on AegisOps"
+          description: "CPU is at {{ $value | printf \"%.1f\" }}%. Autonomous remediation may have triggered."
+
+      - alert: HighMemoryUsage
+        expr: aegisops_memory_usage_mb > 3000
+        for: 2m
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "High memory usage detected"
+          description: "Memory consumption is {{ $value | printf \"%.0f\" }}MB."
+
+      - alert: DiskSpaceWarning
+        expr: aegisops_disk_usage_percent > 80
+        for: 5m
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "Disk usage above 80%"
+          description: "Disk at {{ $value | printf \"%.1f\" }}%. Clean up logs or expand storage."
+
+      - alert: DiskSpaceCritical
+        expr: aegisops_disk_usage_percent > 95
+        for: 1m
+        labels:
+          severity: critical
+          team: ops
+        annotations:
+          summary: "CRITICAL: Disk almost full"
+          description: "Disk at {{ $value | printf \"%.1f\" }}%. Immediate action required."
+
+  # ── API Health Alerts ──────────────────────────────────────────────────────
+  - name: aegisops.api
+    interval: 15s
+    rules:
+
+      - alert: HighAPILatency
+        expr: aegisops_api_latency_ms > 2000
+        for: 2m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "API response latency above 2s"
+          description: "API latency is {{ $value | printf \"%.0f\" }}ms. Degraded user experience."
+
+      - alert: CriticalAPILatency
+        expr: aegisops_api_latency_ms > 5000
+        for: 1m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "CRITICAL: API latency above 5s SLO threshold"
+          description: "API p99 latency is {{ $value | printf \"%.0f\" }}ms. SLO breach imminent."
+
+      - alert: HighErrorRate
+        expr: aegisops_error_rate_percent > 5
+        for: 2m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "API error rate above 5%"
+          description: "Error rate is {{ $value | printf \"%.1f\" }}%. Investigate recent deployments."
+
+      - alert: ServiceDown
+        expr: up{job=~"aegisops.*"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "AegisOps service is DOWN"
+          description: "Job {{ $labels.job }} has been unreachable for 30 seconds."
+
+  # ── ML / Model Quality Alerts ─────────────────────────────────────────────
+  - name: aegisops.mlops
+    interval: 30s
+    rules:
+
+      - alert: ModelAccuracyDegraded
+        expr: aegisops_model_accuracy_score < 0.80
+        for: 3m
+        labels:
+          severity: warning
+          team: ml
+        annotations:
+          summary: "ML model accuracy dropped below 80%"
+          description: "Current accuracy: {{ $value | printf \"%.3f\" }}. Drift or data quality issue suspected."
+          runbook: "https://aegisops.internal/runbooks/model-drift"
+
+      - alert: ModelAccuracyCritical
+        expr: aegisops_model_accuracy_score < 0.60
+        for: 1m
+        labels:
+          severity: critical
+          team: ml
+        annotations:
+          summary: "CRITICAL: Model accuracy collapsed below 60%"
+          description: "Accuracy at {{ $value | printf \"%.3f\" }}. Emergency retraining or rollback required."
+
+      - alert: AnomalyDetectionSpike
+        expr: increase(aegisops_anomaly_detections_total[5m]) > 10
+        for: 0m
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "Burst of anomaly detections in last 5 minutes"
+          description: "{{ $value | printf \"%.0f\" }} anomalies detected in 5 minutes. Possible cascading failure."
+
+  # ── Chaos Engineering Alerts ──────────────────────────────────────────────
+  - name: aegisops.chaos
+    interval: 15s
+    rules:
+
+      - alert: ChaosExperimentActive
+        expr: aegisops_chaos_experiments_active > 0
+        for: 0m
+        labels:
+          severity: info
+          team: chaos
+        annotations:
+          summary: "Chaos experiment is currently active"
+          description: "{{ $value | printf \"%.0f\" }} chaos fault(s) injected. Monitor remediation response."
+
+  # ── Incident & Remediation Alerts ─────────────────────────────────────────
+  - name: aegisops.incidents
+    interval: 30s
+    rules:
+
+      - alert: RemediationFailureRate
+        expr: aegisops_remediation_actions_total > 0 and
+              (aegisops_remediation_actions_total - aegisops_remediation_success_total) /
+               aegisops_remediation_actions_total > 0.3
+        for: 5m
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "Remediation failure rate above 30%"
+          description: "More than 30% of remediation attempts are failing. Human review needed."
+
+      - alert: HighIncidentRate
+        expr: increase(aegisops_incidents_total[10m]) > 5
+        for: 0m
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "5+ incidents opened in 10 minutes"
+          description: "Possible cascading failure. {{ $value | printf \"%.0f\" }} new incidents in 10 min."

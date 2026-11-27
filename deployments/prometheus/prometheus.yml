@@ -2,6 +2,17 @@ global:
   scrape_interval: 5s
   evaluation_interval: 5s
 
+# ── Alertmanager Integration ──────────────────────────────────────────────────
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - 'alertmanager:9093'
+
+# ── Alert Rules ───────────────────────────────────────────────────────────────
+rule_files:
+  - 'alerts.yml'
+
 scrape_configs:
   - job_name: 'aegisops-platform'
     static_configs:

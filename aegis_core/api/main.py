@@ -389,7 +389,9 @@ def trigger_benchmark_suite(trials: int = 2):
 # ----------------- Interactive Chaos Injection APIs ----------------- #
 
 class ChaosInjectRequest(BaseModel):
-    scenario: str # "drift", "llm_outage", "latency", "memory_leak", "db_exhaustion", "reset"
+    scenario: str # "drift", "llm_outage", "latency", "memory_leak", "db_exhaustion", "network_partition", "cascading", "reset"
+    target: str = "model"           # for network_partition: "model" | "chatbot" | "both"
+    duration_sec: float = 30.0      # for network_partition: auto-heal duration
 
 @app.get("/api/v1/chaos/status")
 def get_chaos_status():
@@ -410,6 +412,13 @@ def trigger_chaos_experiment(req: ChaosInjectRequest):
             res = chaos_runner.inject_memory_leak(512)
         elif req.scenario == "db_exhaustion":
             res = chaos_runner.inject_db_connection_exhaustion()
+        elif req.scenario == "network_partition":
+            res = chaos_runner.inject_network_partition(
+                target=req.target,
+                duration_sec=req.duration_sec
+            )
+        elif req.scenario == "cascading":
+            res = chaos_runner.inject_cascading_failure(wave_delay_sec=0.1)
         elif req.scenario == "reset":
             res = chaos_runner.reset_all()
         else:
@@ -424,3 +433,42 @@ def trigger_chaos_experiment(req: ChaosInjectRequest):
         }
     except Exception as e:
         return {"status": "error", "detail": str(e)}
+
+
+# ----------------- Alertmanager Webhook Receiver ----------------- #
+
+class AlertmanagerWebhookPayload(BaseModel):
+    version: str = "4"
+    status: str = "firing"
+    alerts: list = []
+    commonAnnotations: dict = {}
+    commonLabels: dict = {}
+
+@app.post("/api/v1/alerts/webhook", include_in_schema=True)
+async def receive_alertmanager_webhook(payload: AlertmanagerWebhookPayload):
+    """Receives Prometheus Alertmanager webhook notifications and logs them as audit events."""
+    for alert in payload.alerts:
+        alert_name = alert.get("labels", {}).get("alertname", "unknown")
+        severity = alert.get("labels", {}).get("severity", "unknown")
+        status = alert.get("status", payload.status)
+
+        entry = audit_logger.log_event(
+            event_type="PROMETHEUS_ALERT",
+            actor="Prometheus:Alertmanager",
+            action=f"alert_{status}",
+            status=status.upper(),
+            details={
+                "alertname": alert_name,
+                "severity": severity,
+                "annotations": alert.get("annotations", {}),
+                "labels": alert.get("labels", {}),
+                "startsAt": alert.get("startsAt"),
+                "endsAt": alert.get("endsAt"),
+            }
+        )
+
+        # Optionally trigger autonomous sweep on critical alerts
+        if severity == "critical" and status == "firing":
+            monitoring_daemon.poll_once()
+
+    return {"status": "webhook_received", "alerts_processed": len(payload.alerts)}
