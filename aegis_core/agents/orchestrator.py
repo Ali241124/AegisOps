@@ -1,13 +1,14 @@
-"""Supervisor Multi-Agent Incident Orchestrator.
+"""Supervisor Multi-Agent Incident Orchestrator with Semantic Memory and Pluggable LLM.
 Design Pattern: Hierarchical Multi-Agent Supervisor Pattern.
 
-Roles:
-- Supervisor (Orchestrator): Controls workflow transitions and assigns subtasks.
-- ML Diagnosis Worker: Investigates drift, data quality, and model quality.
-- Investigation Worker: Analyzes metrics, error logs, and stack traces.
-- Safety Guardrail Worker: Evaluates action feasibility, policy authorization, and risk score.
-- Remediation Worker: Executes the approved remediation plan.
-- Verification Worker: Verifies SLO restoration or initiates rollback.
+Workflow:
+1. Orchestrator receives anomaly trigger.
+2. Memory Agent queries IncidentMemoryStore for similar historical incidents.
+3. Diagnostic Agent + LLM Client formulates root-cause hypothesis and natural explanation.
+4. Deterministic Safety Gatekeeper evaluates policies and risk tiers.
+5. Remediation Agent executes the approved action.
+6. Verification Agent verifies SLO restoration or triggers rollback.
+7. Incident Memory records the incident and resolution for future learning.
 """
 from typing import Dict, Any, Optional, Callable
 from aegis_core.core.schema import (
@@ -16,29 +17,62 @@ from aegis_core.core.schema import (
 from aegis_core.safety.guardrails import SafetyGuardrailEngine
 from aegis_core.remediation.executor import RemediationExecutor
 from aegis_core.verification.engine import VerificationEngine
+from aegis_core.memory.store import IncidentMemoryStore
+from aegis_core.llm.client import LLMClient
 from aegis_core.core.config import settings
 
 class IncidentSupervisorOrchestrator:
-    def __init__(self, execution_dispatcher: Optional[Callable] = None, verification_fetcher: Optional[Callable] = None):
+    def __init__(
+        self,
+        execution_dispatcher: Optional[Callable] = None,
+        verification_fetcher: Optional[Callable] = None,
+        memory_store: Optional[IncidentMemoryStore] = None,
+        llm_client: Optional[LLMClient] = None
+    ):
         self.safety_engine = SafetyGuardrailEngine(allow_autonomous_remediation=True)
         self.remediation_executor = RemediationExecutor()
         self.verification_engine = VerificationEngine()
+        self.memory_store = memory_store or IncidentMemoryStore()
+        self.llm_client = llm_client or LLMClient()
         self.execution_dispatcher = execution_dispatcher
         self.verification_fetcher = verification_fetcher
 
     def process_incident(self, incident: IncidentRecord) -> IncidentRecord:
-        """Executes the closed-loop remediation lifecycle across the agent team."""
-        # Step 1: Investigation & Diagnosis
+        """Executes the closed-loop remediation lifecycle with semantic memory and safety gates."""
+        # Step 1: Query Semantic Memory for Similar Historical Incidents
         incident.status = IncidentStatus.INVESTIGATING
-        root_cause, proposed_action, parameters = self._diagnose_incident(incident)
+        query_text = f"{incident.domain.value} {incident.title} {incident.description}"
+        similar_incidents = self.memory_store.find_similar(
+            query=query_text,
+            domain=incident.domain.value,
+            top_k=2
+        )
+        if similar_incidents:
+            incident.evidence["similar_historical_incidents"] = [
+                {"id": inc["id"], "root_cause": inc["root_cause"], "action": inc["action_executed"]}
+                for inc in similar_incidents
+            ]
+
+        # Step 2: Diagnostic & LLM Reasoning
+        root_cause, proposed_action, parameters = self._diagnose_incident(incident, similar_incidents)
         incident.root_cause = root_cause
         incident.remediation_plan = {
             "proposed_action": proposed_action,
             "parameters": parameters
         }
+        
+        # LLM Natural Language Summary
+        llm_insights = self.llm_client.generate_incident_explanation(
+            domain=incident.domain.value,
+            severity=incident.severity.value,
+            metrics=incident.evidence.get("metrics_snapshot", {}),
+            triggers=incident.evidence.get("triggers", []),
+            similar_incidents=similar_incidents
+        )
+        incident.evidence["llm_insights"] = llm_insights
         incident.status = IncidentStatus.ROOT_CAUSE_IDENTIFIED
 
-        # Step 2: Safety Guardrail Validation (Deterministic Gatekeeper)
+        # Step 3: Safety Guardrail Validation (Deterministic Gatekeeper)
         is_approved, explanation, risk_level = self.safety_engine.validate_action(
             action_name=proposed_action,
             parameters=parameters,
@@ -55,7 +89,7 @@ class IncidentSupervisorOrchestrator:
             incident.description += f" [BLOCKED BY SAFETY GUARDRAIL: {explanation}]"
             return incident
 
-        # Step 3: Remediation Execution
+        # Step 4: Remediation Execution
         incident.status = IncidentStatus.REMEDIATING
         if self.execution_dispatcher:
             exec_result = self.execution_dispatcher(proposed_action, parameters)
@@ -70,7 +104,7 @@ class IncidentSupervisorOrchestrator:
             incident.description += f" [REMEDIATION FAILED: {exec_result.get('error')}]"
             return incident
 
-        # Step 4: Closed-Loop Verification
+        # Step 5: Closed-Loop Verification
         incident.status = IncidentStatus.VERIFYING
         service_url = (
             settings.TARGET_MODEL_URL
@@ -87,15 +121,36 @@ class IncidentSupervisorOrchestrator:
 
         if passed:
             incident.status = IncidentStatus.RESOLVED
+            # Learn from success: Store in Semantic Incident Memory
+            self.memory_store.record_incident({
+                "id": incident.id,
+                "domain": incident.domain.value,
+                "title": incident.title,
+                "description": incident.description,
+                "root_cause": incident.root_cause,
+                "action_executed": incident.action_executed,
+                "verification_passed": True
+            })
         else:
-            # Trigger rollback or escalation
             incident.status = IncidentStatus.ROLLBACK
             incident.description += f" [RECOVERY FAILED: Initiating Rollback & Human Alert: {v_msg}]"
 
         return incident
 
-    def _diagnose_incident(self, incident: IncidentRecord) -> tuple[str, str, Dict[str, Any]]:
-        """Worker delegation logic based on incident domain."""
+    def _diagnose_incident(
+        self, incident: IncidentRecord, similar_incidents: list[Dict[str, Any]]
+    ) -> tuple[str, str, Dict[str, Any]]:
+        """Worker delegation logic with memory-informed heuristic."""
+        # If memory has a successful historical precedent, reuse proven strategy
+        if similar_incidents and similar_incidents[0].get("verification_passed"):
+            best_past = similar_incidents[0]
+            if best_past.get("action_executed"):
+                return (
+                    f"Recalled verified solution from incident {best_past['id']}: {best_past['root_cause']}",
+                    best_past["action_executed"],
+                    {"version": "v1.1.0-retrained-stable"} if incident.domain == TargetDomain.ML_MODEL else {"provider": "fallback-provider-resilient"}
+                )
+
         if incident.domain == TargetDomain.ML_MODEL:
             root_cause = "Concept/Feature drift detected in incoming inference requests."
             proposed_action = "deploy_validated_model"

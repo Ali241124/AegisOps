@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: 'aegisops-platform'
+    static_configs:
+      - targets: ['aegis-platform:8000']
+
+  - job_name: 'target-recommendation-service'
+    static_configs:
+      - targets: ['target-model:8001']
+
+  - job_name: 'target-chatbot-service'
+    static_configs:
+      - targets: ['target-chatbot:8002']

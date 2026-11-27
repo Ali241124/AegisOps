@@ -1,0 +1,73 @@
+version: '3.8'
+
+services:
+  # 1. AegisOps Autonomous Platform API & Orchestrator
+  aegis-platform:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: uvicorn aegis_core.api.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    environment:
+      - APP_ENV=production
+      - TARGET_MODEL_URL=http://target-model:8001
+      - TARGET_CHATBOT_URL=http://target-chatbot:8002
+      - PROMETHEUS_URL=http://prometheus:9090
+      - LLM_PROVIDER=ollama
+      - OLLAMA_BASE_URL=http://ollama:11434
+    depends_on:
+      - target-model
+      - target-chatbot
+    networks:
+      - aegis-net
+
+  # 2. Target ML Recommendation Service (Monitored & Subject to Chaos Injection)
+  target-model:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: uvicorn target_services.models.recommendation_service:app --host 0.0.0.0 --port 8001
+    ports:
+      - "8001:8001"
+    networks:
+      - aegis-net
+
+  # 3. Target LLM Chatbot Service (Monitored with Fallback Provider Support)
+  target-chatbot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: uvicorn target_services.chatbot.chatbot_service:app --host 0.0.0.0 --port 8002
+    ports:
+      - "8002:8002"
+    networks:
+      - aegis-net
+
+  # 4. Prometheus Telemetry & Metrics Scraper
+  prometheus:
+    image: prom/prometheus:v2.50.1
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./deployments/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    networks:
+      - aegis-net
+
+  # 5. Optional Ollama Service (Run only when requested: docker compose --profile with-ollama up)
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["with-ollama"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - aegis-net
+
+volumes:
+  ollama_data:
+
+networks:
+  aegis-net:
+    driver: bridge
