@@ -1,11 +1,12 @@
 # 🛡️ AegisOps: Autonomous Closed-Loop Incident Remediation & Self-Healing ML Platform
 **Agentic AI + AIOps + LLMOps + MLOps**
 
-[![Tests](https://img.shields.io/badge/pytest-59%20passed-success)](tests/)
+[![Tests](https://img.shields.io/badge/pytest-78%20passed-success)](tests/)
 [![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-green.svg)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-19%20%2B%20TypeScript-61dafb.svg)](frontend/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ed.svg)](deployments/docker/)
+[![Kubernetes](https://img.shields.io/badge/Kubernetes-Manifests%20%2B%20Helm-326ce5.svg)](deployments/kubernetes/)
 
 ---
 
@@ -106,16 +107,29 @@ Open in your browser:
 
 ---
 
-## 🐳 Docker Deployment
+## 🐳 Docker & Kubernetes Deployment
 
-AegisOps includes pre-configured Docker Compose deployment recipes:
+### Docker Compose Stack
+AegisOps includes a multi-service container orchestration stack:
+- **`aegisops-platform`**: FastAPI Supervisor + React 19 Frontend SPA (Port `8000`)
+- **`target-model`**: Recommendation inference service (Port `8001`)
+- **`target-chatbot`**: LLM Customer Support API (Port `8002`)
+- **`prometheus`**: Real-time metrics scraper (Port `9090`)
+- **`grafana`**: Auto-provisioned dashboards (Port `3000`, `admin`/`aegisops`)
 
 ```bash
-# Standard CPU deployment (Platform + Target ML Model + Target Chatbot + Prometheus)
-docker compose up -d
+cd deployments/docker
+docker compose up --build
+```
 
-# Optional: Run with local Ollama container profile
-docker compose --profile with-ollama up -d
+### Kubernetes & Helm Chart
+Deploy to any Kubernetes cluster (Minikube, EKS, GKE, AKS):
+```bash
+# Using native manifests
+kubectl apply -f deployments/kubernetes/
+
+# Or via Helm
+helm install aegisops deployments/helm/
 ```
 
 ---
@@ -138,9 +152,9 @@ pytest tests/test_benchmarks.py -v
 
 ## 🧪 Running the Full Test Suite
 
-The platform includes comprehensive test suites covering unit tests, chaos injection, safety guardrails, semantic memory, routing, and benchmarks:
+The platform includes comprehensive test suites covering unit tests, chaos injection, safety guardrails, semantic memory, routing, Kubernetes manifests, and benchmarks:
 
 ```bash
-pytest tests/ -v
+python -m pytest tests/ -v
 ```
-**Result: 59 passed.**
+**Result: 78 passed.**
