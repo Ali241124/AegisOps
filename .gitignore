@@ -1,0 +1,101 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environments
+venv/
+.venv/
+env/
+.env.local
+ENV/
+env.bak/
+venv.bak/
+
+# Environment variables & secrets
+.env
+*.env
+!configs/default.env
+
+# Database & SQLite files
+*.sqlite
+*.sqlite3
+*.db
+aegisops.db
+
+# Vector DB & Local storage
+data/chromadb/
+chromadb/
+
+# ML models, artifacts & checkpoints
+*.pkl
+*.joblib
+*.pt
+*.pth
+*.onnx
+mlruns/
+.dvc/
+models/*.pkl
+models/*.pt
+
+# Telemetry, logs & outputs
+*.log
+logs/
+.system_generated/
+
+# Unit test & coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.pyo
+.pytest_cache/
+
+# IDE & Editor settings
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Frontend dependencies & build artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.next/
+frontend/out/
+
+# Chaos and temporary experiment data
+data/synthetic_incidents/*.parquet
+data/synthetic_incidents/*.csv
+!data/synthetic_incidents/.gitkeep
