@@ -203,6 +203,52 @@ def list_incidents():
         "incidents": monitoring_daemon.incident_history if monitoring_daemon.incident_history else persisted
     }
 
+@app.get("/api/v1/incidents/{incident_id}/runbook")
+def get_incident_runbook(incident_id: str):
+    """Retrieves or synthesizes the automated executable remediation runbook for an incident."""
+    # Look in active daemon history
+    for inc in monitoring_daemon.incident_history:
+        if inc.id == incident_id:
+            if "runbook" in inc.evidence:
+                return inc.evidence["runbook"]
+            # Generate on the fly if not cached
+            rb = orchestrator.runbook_generator.generate_runbook(
+                incident_id=inc.id,
+                incident_title=inc.title,
+                domain=inc.domain.value,
+                severity=inc.severity.value,
+                root_cause=inc.root_cause,
+                action_name=inc.remediation_plan.get("proposed_action", "restart"),
+                parameters=inc.remediation_plan.get("parameters", {}),
+                risk_level="LOW"
+            )
+            return rb.to_dict()
+
+    # Fallback to database
+    db = SessionLocal()
+    try:
+        db_inc = db.query(IncidentModel).filter(IncidentModel.id == incident_id).first()
+        if db_inc:
+            ev = json.loads(db_inc.evidence_json or "{}")
+            if "runbook" in ev:
+                return ev["runbook"]
+            plan = json.loads(db_inc.remediation_plan_json or "{}")
+            rb = orchestrator.runbook_generator.generate_runbook(
+                incident_id=db_inc.id,
+                incident_title=db_inc.title,
+                domain=db_inc.domain,
+                severity=db_inc.severity,
+                root_cause=db_inc.root_cause or "Automated recovery",
+                action_name=plan.get("proposed_action", db_inc.action_executed or "restart"),
+                parameters=plan.get("parameters", {}),
+                risk_level="LOW"
+            )
+            return rb.to_dict()
+    finally:
+        db.close()
+
+    raise HTTPException(status_code=404, detail=f"Incident '{incident_id}' not found")
+
 @app.post("/api/v1/incidents/evaluate-now")
 def evaluate_now():
     """Manually triggers an immediate evaluation and self-healing sweep."""

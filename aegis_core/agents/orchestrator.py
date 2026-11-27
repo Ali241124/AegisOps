@@ -5,6 +5,7 @@ from aegis_core.core.schema import (
 )
 from aegis_core.safety.guardrails import SafetyGuardrailEngine
 from aegis_core.remediation.executor import RemediationExecutor
+from aegis_core.remediation.runbook_generator import RunbookPlaybookGenerator
 from aegis_core.verification.engine import VerificationEngine
 from aegis_core.memory.store import IncidentMemoryStore
 from aegis_core.llm.client import LLMClient
@@ -24,6 +25,7 @@ class IncidentSupervisorOrchestrator:
     ):
         self.safety_engine = SafetyGuardrailEngine(allow_autonomous_remediation=True)
         self.remediation_executor = RemediationExecutor()
+        self.runbook_generator = RunbookPlaybookGenerator()
         self.verification_engine = VerificationEngine()
         self.memory_store = memory_store or IncidentMemoryStore()
         self.llm_client = llm_client or LLMClient()
@@ -81,6 +83,19 @@ class IncidentSupervisorOrchestrator:
             "risk_level": risk_level.value,
             "explanation": explanation
         }
+
+        # Step 3.5: Synthesize Executable Runbook Playbook
+        runbook = self.runbook_generator.generate_runbook(
+            incident_id=incident.id,
+            incident_title=incident.title,
+            domain=incident.domain.value,
+            severity=incident.severity.value,
+            root_cause=root_cause,
+            action_name=proposed_action,
+            parameters=parameters,
+            risk_level=risk_level.value
+        )
+        incident.evidence["runbook"] = runbook.to_dict()
 
         # Log safety evaluation event to audit ledger
         self.audit_logger.log_event(
