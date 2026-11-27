@@ -60,6 +60,7 @@ benchmark_engine = BenchmarkExperimentEngine(orchestrator=orchestrator, chaos_ru
 # Paths for static assets and React production build
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
 REACT_DIST_DIR = os.path.join(BASE_DIR, "frontend", "dist")
+REACT_SRC_INDEX = os.path.join(BASE_DIR, "frontend", "index.html")
 STATIC_SCREENS_DIR = os.path.join(BASE_DIR, "frontend", "static", "screens")
 
 # Mount React static assets (JS, CSS)
@@ -146,21 +147,24 @@ SCREEN_ALIASES = {
 
 # ----------------- React SPA & Screen Route Handlers ----------------- #
 
+def _get_react_index_response():
+    """Serves the compiled React App bundle or source fallback."""
+    dist_index = os.path.join(REACT_DIST_DIR, "index.html")
+    if os.path.exists(dist_index):
+        return FileResponse(dist_index)
+    if os.path.exists(REACT_SRC_INDEX):
+        return FileResponse(REACT_SRC_INDEX)
+    return RedirectResponse(url="/screens/overview.html")
+
 @app.get("/", include_in_schema=False)
 def serve_react_root():
     """Serves the compiled React App bundle."""
-    index_path = os.path.join(REACT_DIST_DIR, "index.html")
-    if os.path.exists(index_path):
-        return FileResponse(index_path)
-    return RedirectResponse(url="/screens/overview.html")
+    return _get_react_index_response()
 
 @app.get("/dashboard", include_in_schema=False)
 def serve_dashboard():
     """Aliases /dashboard directly to the React application."""
-    index_path = os.path.join(REACT_DIST_DIR, "index.html")
-    if os.path.exists(index_path):
-        return FileResponse(index_path)
-    return RedirectResponse(url="/screens/overview.html")
+    return _get_react_index_response()
 
 @app.get("/screens/{screen_name}", include_in_schema=False)
 def serve_screen(screen_name: str):
