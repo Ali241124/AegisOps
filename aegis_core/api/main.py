@@ -1,6 +1,7 @@
 """AegisOps Platform Application Entrypoint & React Single Page Application (SPA) Server."""
 import os
 import json
+from contextlib import asynccontextmanager
 from typing import List
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import RedirectResponse, FileResponse
@@ -13,16 +14,11 @@ from aegis_core.monitoring.daemon import AutonomousMonitoringDaemon
 from aegis_core.monitoring.metrics_exporter import export_prometheus_metrics
 from aegis_core.benchmarks.engine import BenchmarkExperimentEngine
 from aegis_core.audit.logger import AuditLogger
+from aegis_core.telemetry.tracing import tracer, global_span_store
 from aegis_core.db.models import init_db, SessionLocal, IncidentModel, AuditEventModel
 from chaos.runner import ChaosScenarioRunner
 
-app = FastAPI(
-    title=settings.APP_NAME,
-    version="0.9.0",
-    description="Autonomous Closed-Loop Incident Remediation & Self-Healing ML Platform"
-)
-
-# Initialize Database Schema
+# Initialize Database Schema (module-level so TestClient also initializes DB)
 init_db()
 
 # WebSocket Connection Manager for Real-Time Event Streaming
@@ -63,6 +59,22 @@ REACT_DIST_DIR = os.path.join(BASE_DIR, "frontend", "dist")
 REACT_SRC_INDEX = os.path.join(BASE_DIR, "frontend", "index.html")
 STATIC_SCREENS_DIR = os.path.join(BASE_DIR, "frontend", "static", "screens")
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Modern FastAPI lifespan context manager replacing deprecated @app.on_event."""
+    monitoring_daemon.start()
+    yield
+    monitoring_daemon.stop()
+
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    version="0.9.0",
+    description="Autonomous Closed-Loop Incident Remediation & Self-Healing ML Platform",
+    lifespan=lifespan
+)
+
 # Mount React static assets (JS, CSS)
 if os.path.exists(os.path.join(REACT_DIST_DIR, "assets")):
     app.mount("/assets", StaticFiles(directory=os.path.join(REACT_DIST_DIR, "assets")), name="assets")
@@ -70,14 +82,6 @@ if os.path.exists(os.path.join(REACT_DIST_DIR, "assets")):
 # Mount raw screens for compatibility / direct iframe rendering
 if os.path.exists(STATIC_SCREENS_DIR):
     app.mount("/static/screens", StaticFiles(directory=STATIC_SCREENS_DIR), name="screens")
-
-@app.on_event("startup")
-def startup_event():
-    monitoring_daemon.start()
-
-@app.on_event("shutdown")
-def shutdown_event():
-    monitoring_daemon.stop()
 
 @app.get("/health")
 def health_check():
@@ -93,6 +97,28 @@ def health_check():
 def prometheus_metrics():
     """Prometheus telemetry scrape endpoint."""
     return export_prometheus_metrics()
+
+# ----------------- OpenTelemetry Distributed Tracing Endpoints ----------------- #
+
+@app.get("/api/v1/telemetry/traces")
+def get_recent_traces(limit: int = 50):
+    """Returns the latest distributed OpenTelemetry spans recorded across autonomous agents."""
+    return {
+        "total_spans": len(global_span_store.spans),
+        "spans": global_span_store.get_recent_spans(limit=limit)
+    }
+
+@app.get("/api/v1/telemetry/traces/{trace_id}")
+def get_trace_by_id(trace_id: str):
+    """Retrieves all parent and child spans associated with a specific trace ID."""
+    spans = global_span_store.get_spans_by_trace_id(trace_id)
+    if not spans:
+        raise HTTPException(status_code=404, detail=f"Trace ID '{trace_id}' not found")
+    return {
+        "trace_id": trace_id,
+        "span_count": len(spans),
+        "spans": spans
+    }
 
 # ----------------- WebSocket Live Telemetry Streaming ----------------- #
 

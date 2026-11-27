@@ -27,8 +27,6 @@ class Settings(BaseSettings):
     REQUIRE_HUMAN_APPROVAL_HIGH_RISK: bool = True
     MAX_REMEDIATION_RETRIES: int = 2
 
-    class Config:
-        env_file = "configs/default.env"
-        extra = "ignore"
+    model_config = {"env_file": "configs/default.env", "extra": "ignore"}
 
 settings = Settings()

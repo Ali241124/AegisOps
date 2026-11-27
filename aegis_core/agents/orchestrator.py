@@ -7,6 +7,7 @@ from aegis_core.safety.guardrails import SafetyGuardrailEngine
 from aegis_core.remediation.executor import RemediationExecutor
 from aegis_core.remediation.runbook_generator import RunbookPlaybookGenerator
 from aegis_core.verification.engine import VerificationEngine
+from aegis_core.telemetry.tracing import tracer
 from aegis_core.memory.store import IncidentMemoryStore
 from aegis_core.llm.client import LLMClient
 from aegis_core.audit.logger import AuditLogger
@@ -35,67 +36,95 @@ class IncidentSupervisorOrchestrator:
         self.verification_fetcher = verification_fetcher
 
     def process_incident(self, incident: IncidentRecord) -> IncidentRecord:
-        """Executes the closed-loop remediation lifecycle with full audit tracking and notifications."""
-        # Dispatch Initial Detection Notification
-        self.notification_dispatcher.dispatch_incident_alert(incident)
-
-        # Step 1: Query Semantic Memory for Similar Historical Incidents
-        incident.status = IncidentStatus.INVESTIGATING
-        query_text = f"{incident.domain.value} {incident.title} {incident.description}"
-        similar_incidents = self.memory_store.find_similar(
-            query=query_text,
-            domain=incident.domain.value,
-            top_k=2
-        )
-        if similar_incidents:
-            incident.evidence["similar_historical_incidents"] = [
-                {"id": inc["id"], "root_cause": inc["root_cause"], "action": inc["action_executed"]}
-                for inc in similar_incidents
-            ]
-
-        # Step 2: Diagnostic & LLM Reasoning
-        root_cause, proposed_action, parameters = self._diagnose_incident(incident, similar_incidents)
-        incident.root_cause = root_cause
-        incident.remediation_plan = {
-            "proposed_action": proposed_action,
-            "parameters": parameters
-        }
-        
-        # LLM Natural Language Summary
-        llm_insights = self.llm_client.generate_incident_explanation(
-            domain=incident.domain.value,
-            severity=incident.severity.value,
-            metrics=incident.evidence.get("metrics_snapshot", {}),
-            triggers=incident.evidence.get("triggers", []),
-            similar_incidents=similar_incidents
-        )
-        incident.evidence["llm_insights"] = llm_insights
-        incident.status = IncidentStatus.ROOT_CAUSE_IDENTIFIED
-
-        # Step 3: Safety Guardrail Validation (Deterministic Gatekeeper)
-        is_approved, explanation, risk_level = self.safety_engine.validate_action(
-            action_name=proposed_action,
-            parameters=parameters,
-            severity=incident.severity
-        )
-        incident.evidence["safety_evaluation"] = {
-            "approved": is_approved,
-            "risk_level": risk_level.value,
-            "explanation": explanation
-        }
-
-        # Step 3.5: Synthesize Executable Runbook Playbook
-        runbook = self.runbook_generator.generate_runbook(
+        """Executes the closed-loop remediation lifecycle with full audit tracking, notifications, and OpenTelemetry tracing."""
+        with tracer.start_agent_span(
+            name="orchestrator.process_incident",
             incident_id=incident.id,
-            incident_title=incident.title,
-            domain=incident.domain.value,
-            severity=incident.severity.value,
-            root_cause=root_cause,
-            action_name=proposed_action,
-            parameters=parameters,
-            risk_level=risk_level.value
-        )
-        incident.evidence["runbook"] = runbook.to_dict()
+            agent_role="SupervisorOrchestrator",
+            attributes={"domain": incident.domain.value, "severity": incident.severity.value}
+        ) as root_span:
+            # Dispatch Initial Detection Notification
+            self.notification_dispatcher.dispatch_incident_alert(incident)
+            root_span.add_event("notification_dispatched")
+
+            # Step 1: Query Semantic Memory for Similar Historical Incidents
+            with tracer.start_agent_span(
+                name="memory.query_similar",
+                incident_id=incident.id,
+                agent_role="MemoryAgent",
+                parent_trace_id=root_span.trace_id
+            ):
+                incident.status = IncidentStatus.INVESTIGATING
+                query_text = f"{incident.domain.value} {incident.title} {incident.description}"
+                similar_incidents = self.memory_store.find_similar(
+                    query=query_text,
+                    domain=incident.domain.value,
+                    top_k=2
+                )
+                if similar_incidents:
+                    incident.evidence["similar_historical_incidents"] = [
+                        {"id": inc["id"], "root_cause": inc["root_cause"], "action": inc["action_executed"]}
+                        for inc in similar_incidents
+                    ]
+
+            # Step 2: Diagnostic & LLM Reasoning
+            with tracer.start_agent_span(
+                name="diagnosis.root_cause_analysis",
+                incident_id=incident.id,
+                agent_role="DiagnosticWorker",
+                parent_trace_id=root_span.trace_id
+            ):
+                root_cause, proposed_action, parameters = self._diagnose_incident(incident, similar_incidents)
+                incident.root_cause = root_cause
+                incident.remediation_plan = {
+                    "proposed_action": proposed_action,
+                    "parameters": parameters
+                }
+                
+                # LLM Natural Language Summary
+                llm_insights = self.llm_client.generate_incident_explanation(
+                    domain=incident.domain.value,
+                    severity=incident.severity.value,
+                    metrics=incident.evidence.get("metrics_snapshot", {}),
+                    triggers=incident.evidence.get("triggers", []),
+                    similar_incidents=similar_incidents
+                )
+                incident.evidence["llm_insights"] = llm_insights
+                incident.status = IncidentStatus.ROOT_CAUSE_IDENTIFIED
+
+            # Step 3: Safety Guardrail Validation (Deterministic Gatekeeper)
+            with tracer.start_agent_span(
+                name="safety.guardrail_validation",
+                incident_id=incident.id,
+                agent_role="SafetyGatekeeper",
+                parent_trace_id=root_span.trace_id
+            ):
+                is_approved, explanation, risk_level = self.safety_engine.validate_action(
+                    action_name=proposed_action,
+                    parameters=parameters,
+                    severity=incident.severity
+                )
+                incident.evidence["safety_evaluation"] = {
+                    "approved": is_approved,
+                    "risk_level": risk_level.value,
+                    "explanation": explanation
+                }
+
+                # Step 3.5: Synthesize Executable Runbook Playbook
+                runbook = self.runbook_generator.generate_runbook(
+                    incident_id=incident.id,
+                    incident_title=incident.title,
+                    domain=incident.domain.value,
+                    severity=incident.severity.value,
+                    root_cause=root_cause,
+                    action_name=proposed_action,
+                    parameters=parameters,
+                    risk_level=risk_level.value
+                )
+                incident.evidence["runbook"] = runbook.to_dict()
+
+            # Attach trace ID to incident evidence
+            incident.evidence["trace_id"] = root_span.trace_id
 
         # Log safety evaluation event to audit ledger
         self.audit_logger.log_event(

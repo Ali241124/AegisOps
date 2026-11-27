@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "aegisops"
+version = "0.9.0"
+description = "Autonomous AI-Powered IT Operations Platform"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+keywords = ["aiops", "autonomous", "mlops", "observability", "remediation"]
+
+[project.scripts]
+aegis = "aegis_core.cli.main:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["aegis_core*", "chaos*", "target_services*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
