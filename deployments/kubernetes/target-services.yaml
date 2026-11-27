@@ -1,0 +1,103 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: target-recommendation
+  namespace: aegisops
+  labels:
+    app.kubernetes.io/name: target-recommendation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: target-recommendation
+  template:
+    metadata:
+      labels:
+        app: target-recommendation
+    spec:
+      containers:
+        - name: recommendation
+          image: aegisops/target-recommendation:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8001
+              name: http
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+            initialDelaySeconds: 3
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: target-recommendation
+  namespace: aegisops
+spec:
+  type: ClusterIP
+  selector:
+    app: target-recommendation
+  ports:
+    - name: http
+      port: 8001
+      targetPort: 8001
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: target-chatbot
+  namespace: aegisops
+  labels:
+    app.kubernetes.io/name: target-chatbot
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: target-chatbot
+  template:
+    metadata:
+      labels:
+        app: target-chatbot
+    spec:
+      containers:
+        - name: chatbot
+          image: aegisops/target-chatbot:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8002
+              name: http
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            initialDelaySeconds: 3
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: target-chatbot
+  namespace: aegisops
+spec:
+  type: ClusterIP
+  selector:
+    app: target-chatbot
+  ports:
+    - name: http
+      port: 8002
+      targetPort: 8002

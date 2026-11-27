@@ -1,0 +1,12 @@
+apiVersion: v2
+name: aegisops
+description: A Helm chart for AegisOps Autonomous Closed-Loop Remediation Platform
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - aiops
+  - mlops
+  - self-healing
+  - chaos-engineering
+  - multi-agent

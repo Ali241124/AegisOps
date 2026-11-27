@@ -1,0 +1,42 @@
+# ── Stage 1: Build React 19 Frontend SPA ──
+FROM node:20-alpine AS frontend-builder
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm install
+COPY frontend/ ./
+RUN npm run build
+
+# ── Stage 2: Python Platform Runtime ──
+FROM python:3.11-slim
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy source code
+COPY aegis_core /app/aegis_core
+COPY chaos /app/chaos
+COPY target_services /app/target_services
+COPY configs /app/configs
+COPY data /app/data
+COPY demo_scenario.py /app/demo_scenario.py
+
+# Copy built frontend assets
+COPY --from=frontend-builder /app/frontend/dist /app/frontend/dist
+COPY frontend/static /app/frontend/static
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8000/health || exit 1
+
+CMD ["uvicorn", "aegis_core.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

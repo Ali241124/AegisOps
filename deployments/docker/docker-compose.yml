@@ -1,0 +1,91 @@
+version: '3.8'
+
+services:
+  # ── AegisOps Central Supervisor & Autonomous Remediation Platform ──
+  aegis-platform:
+    build:
+      context: ../..
+      dockerfile: deployments/docker/Dockerfile.platform
+    container_name: aegisops-platform
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONPATH=/app
+      - MODEL_SERVICE_URL=http://target-model:8001
+      - CHATBOT_SERVICE_URL=http://target-chatbot:8002
+      - PROMETHEUS_METRICS_ENABLED=true
+    depends_on:
+      target-model:
+        condition: service_healthy
+      target-chatbot:
+        condition: service_healthy
+    networks:
+      - aegis-net
+    restart: unless-stopped
+
+  # ── Target Service 1: ML Recommendation Inference Microservice ──
+  target-model:
+    build:
+      context: ../..
+      dockerfile: deployments/docker/Dockerfile.recommendation
+    container_name: aegisops-target-model
+    ports:
+      - "8001:8001"
+    environment:
+      - PYTHONPATH=/app
+    networks:
+      - aegis-net
+    restart: unless-stopped
+
+  # ── Target Service 2: LLM Customer Support Chatbot Microservice ──
+  target-chatbot:
+    build:
+      context: ../..
+      dockerfile: deployments/docker/Dockerfile.chatbot
+    container_name: aegisops-target-chatbot
+    ports:
+      - "8002:8002"
+    environment:
+      - PYTHONPATH=/app
+    networks:
+      - aegis-net
+    restart: unless-stopped
+
+  # ── Observability: Prometheus Metrics Collector ──
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    container_name: aegisops-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ../prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    networks:
+      - aegis-net
+    restart: unless-stopped
+
+  # ── Observability: Grafana Visual Dashboards ──
+  grafana:
+    image: grafana/grafana:10.4.0
+    container_name: aegisops-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=aegisops
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ../grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+    networks:
+      - aegis-net
+    restart: unless-stopped
+
+networks:
+  aegis-net:
+    driver: bridge

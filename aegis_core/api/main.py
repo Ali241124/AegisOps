@@ -10,6 +10,7 @@ from aegis_core.core.config import settings
 from aegis_core.core.runtime_settings import runtime_settings
 from aegis_core.agents.orchestrator import IncidentSupervisorOrchestrator
 from aegis_core.monitoring.daemon import AutonomousMonitoringDaemon
+from aegis_core.monitoring.metrics_exporter import export_prometheus_metrics
 from aegis_core.benchmarks.engine import BenchmarkExperimentEngine
 from aegis_core.audit.logger import AuditLogger
 from aegis_core.db.models import init_db, SessionLocal, IncidentModel, AuditEventModel
@@ -17,7 +18,7 @@ from chaos.runner import ChaosScenarioRunner
 
 app = FastAPI(
     title=settings.APP_NAME,
-    version="0.8.0",
+    version="0.9.0",
     description="Autonomous Closed-Loop Incident Remediation & Self-Healing ML Platform"
 )
 
@@ -87,6 +88,11 @@ def health_check():
         "database_connected": True
     }
 
+@app.get("/metrics")
+def prometheus_metrics():
+    """Prometheus telemetry scrape endpoint."""
+    return export_prometheus_metrics()
+
 # ----------------- WebSocket Live Telemetry Streaming ----------------- #
 
 @app.websocket("/ws/telemetry")
@@ -95,7 +101,6 @@ async def websocket_telemetry_endpoint(websocket: WebSocket):
     await ws_manager.connect(websocket)
     try:
         while True:
-            # Keep-alive ping/pong
             data = await websocket.receive_text()
             if data == "ping":
                 await websocket.send_text("pong")
@@ -182,7 +187,6 @@ def serve_friendly_alias(page_name: str):
 @app.get("/api/v1/incidents")
 def list_incidents():
     """Returns list of active and resolved incidents from memory and database."""
-    # Persist in DB
     db = SessionLocal()
     try:
         db_incidents = db.query(IncidentModel).order_by(IncidentModel.detected_at.desc()).limit(50).all()
@@ -270,7 +274,6 @@ def update_runtime_settings(req: SettingsUpdateRequest):
         status="APPLIED",
         details=req.model_dump()
     )
-    # Persist in DB
     db = SessionLocal()
     try:
         db_event = AuditEventModel(
@@ -303,7 +306,12 @@ def trigger_benchmark_suite(trials: int = 2):
 # ----------------- Interactive Chaos Injection APIs ----------------- #
 
 class ChaosInjectRequest(BaseModel):
-    scenario: str # "drift", "llm_outage", "latency", "reset"
+    scenario: str # "drift", "llm_outage", "latency", "memory_leak", "db_exhaustion", "reset"
+
+@app.get("/api/v1/chaos/status")
+def get_chaos_status():
+    """Returns the current fault injection state and active faults."""
+    return chaos_runner.get_chaos_status()
 
 @app.post("/api/v1/chaos/inject")
 def trigger_chaos_experiment(req: ChaosInjectRequest):
@@ -315,6 +323,10 @@ def trigger_chaos_experiment(req: ChaosInjectRequest):
             res = chaos_runner.inject_llm_outage()
         elif req.scenario == "latency":
             res = chaos_runner.inject_api_latency(1.8)
+        elif req.scenario == "memory_leak":
+            res = chaos_runner.inject_memory_leak(512)
+        elif req.scenario == "db_exhaustion":
+            res = chaos_runner.inject_db_connection_exhaustion()
         elif req.scenario == "reset":
             res = chaos_runner.reset_all()
         else:

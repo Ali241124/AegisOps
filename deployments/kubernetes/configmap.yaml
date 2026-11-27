@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aegisops-config
+  namespace: aegisops
+data:
+  MODEL_SERVICE_URL: "http://target-recommendation.aegisops.svc.cluster.local:8001"
+  CHATBOT_SERVICE_URL: "http://target-chatbot.aegisops.svc.cluster.local:8002"
+  PROMETHEUS_METRICS_ENABLED: "true"
+  ENVIRONMENT: "production"
+  PYTHONPATH: "/app"

@@ -1,4 +1,4 @@
-"""Supervisor Multi-Agent Incident Orchestrator with Semantic Memory, LLM Client, and Security Audit Logging."""
+"""Supervisor Multi-Agent Incident Orchestrator with Semantic Memory, LLM Client, Audit Logging, and Notifications."""
 from typing import Dict, Any, Optional, Callable
 from aegis_core.core.schema import (
     IncidentRecord, IncidentStatus, TargetDomain, IncidentSeverity
@@ -9,6 +9,7 @@ from aegis_core.verification.engine import VerificationEngine
 from aegis_core.memory.store import IncidentMemoryStore
 from aegis_core.llm.client import LLMClient
 from aegis_core.audit.logger import AuditLogger
+from aegis_core.notifications.dispatcher import NotificationDispatcher
 from aegis_core.core.config import settings
 
 class IncidentSupervisorOrchestrator:
@@ -18,7 +19,8 @@ class IncidentSupervisorOrchestrator:
         verification_fetcher: Optional[Callable] = None,
         memory_store: Optional[IncidentMemoryStore] = None,
         llm_client: Optional[LLMClient] = None,
-        audit_logger: Optional[AuditLogger] = None
+        audit_logger: Optional[AuditLogger] = None,
+        notification_dispatcher: Optional[NotificationDispatcher] = None
     ):
         self.safety_engine = SafetyGuardrailEngine(allow_autonomous_remediation=True)
         self.remediation_executor = RemediationExecutor()
@@ -26,11 +28,15 @@ class IncidentSupervisorOrchestrator:
         self.memory_store = memory_store or IncidentMemoryStore()
         self.llm_client = llm_client or LLMClient()
         self.audit_logger = audit_logger or AuditLogger()
+        self.notification_dispatcher = notification_dispatcher or NotificationDispatcher()
         self.execution_dispatcher = execution_dispatcher
         self.verification_fetcher = verification_fetcher
 
     def process_incident(self, incident: IncidentRecord) -> IncidentRecord:
-        """Executes the closed-loop remediation lifecycle with full audit tracking."""
+        """Executes the closed-loop remediation lifecycle with full audit tracking and notifications."""
+        # Dispatch Initial Detection Notification
+        self.notification_dispatcher.dispatch_incident_alert(incident)
+
         # Step 1: Query Semantic Memory for Similar Historical Incidents
         incident.status = IncidentStatus.INVESTIGATING
         query_text = f"{incident.domain.value} {incident.title} {incident.description}"
@@ -89,6 +95,8 @@ class IncidentSupervisorOrchestrator:
         if not is_approved:
             incident.status = IncidentStatus.PENDING_APPROVAL
             incident.description += f" [BLOCKED BY SAFETY GUARDRAIL: {explanation}]"
+            # Escalate via notification
+            self.notification_dispatcher.dispatch_incident_alert(incident)
             return incident
 
         # Step 4: Remediation Execution
@@ -114,6 +122,7 @@ class IncidentSupervisorOrchestrator:
         if not exec_result.get("success"):
             incident.status = IncidentStatus.ESCALATED
             incident.description += f" [REMEDIATION FAILED: {exec_result.get('error')}]"
+            self.notification_dispatcher.dispatch_incident_alert(incident)
             return incident
 
         # Step 5: Closed-Loop Verification
@@ -157,6 +166,8 @@ class IncidentSupervisorOrchestrator:
             incident.status = IncidentStatus.ROLLBACK
             incident.description += f" [RECOVERY FAILED: Initiating Rollback & Human Alert: {v_msg}]"
 
+        # Final Notification Dispatch (Resolution or Rollback)
+        self.notification_dispatcher.dispatch_incident_alert(incident)
         return incident
 
     def _diagnose_incident(

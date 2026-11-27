@@ -129,18 +129,20 @@ export const App: React.FC = () => {
         >
           <div
             style={{
-              width: 32,
-              height: 32,
+              width: 36,
+              height: 36,
               borderRadius: 8,
-              background: 'linear-gradient(135deg,#3B82F6,#06B6D4)',
+              background: '#090D14',
+              border: '1px solid #3B82F6',
+              boxShadow: '0 0 10px rgba(59, 130, 246, 0.3)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
+              overflow: 'hidden',
+              flexShrink: 0,
             }}
           >
-            <span className="material-symbols-outlined" style={{ fontSize: 18, color: '#090D14', fontVariationSettings: "'FILL' 1" }}>
-              shield
-            </span>
+            <img src="/logo.jpg" alt="AegisOps Logo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           </div>
           <div>
             <div style={{ fontSize: 13, fontWeight: 700, color: '#F1F5F9', letterSpacing: '-0.2px' }}>AegisOps</div>

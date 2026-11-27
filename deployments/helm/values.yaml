@@ -1,0 +1,34 @@
+replicaCount: 2
+
+image:
+  repository: aegisops/platform
+  pullPolicy: IfNotPresent
+  tag: "latest"
+
+service:
+  type: ClusterIP
+  port: 8000
+
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    nginx.ingress.kubernetes.io/websocket-services: "aegisops-platform"
+  hosts:
+    - host: aegisops.local
+      paths:
+        - path: /
+          pathType: Prefix
+
+resources:
+  limits:
+    cpu: 1000m
+    memory: 1536Mi
+  requests:
+    cpu: 250m
+    memory: 512Mi
+
+env:
+  MODEL_SERVICE_URL: "http://target-recommendation:8001"
+  CHATBOT_SERVICE_URL: "http://target-chatbot:8002"
+  PROMETHEUS_METRICS_ENABLED: "true"

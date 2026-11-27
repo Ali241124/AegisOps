@@ -169,10 +169,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <div>
               <label for="chaos-type" class="block font-label text-label-md text-on-surface-muted mb-1">Failure Type</label>
               <select id="chaos-type" class="w-full bg-surface border border-border rounded-sm px-2.5 py-1.5 font-body text-body-sm text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary">
-                <option>CPU Stress (85%)</option>
-                <option>API Latency (+600ms)</option>
-                <option>Data Drift Simulation</option>
-                <option>LLM Provider Timeout</option>
+                <option value="drift">ML Feature Drift (Concept Drift)</option>
+                <option value="llm_outage">LLM Provider Outage (HTTP 503)</option>
+                <option value="latency">API Latency Spike (+1800ms)</option>
+                <option value="memory_leak">Memory Pressure / Context Overflow</option>
+                <option value="db_exhaustion">Database Connection Pool Exhaustion</option>
+                <option value="reset">System Reset (Heal All Services)</option>
               </select>
             </div>
             <div class="flex items-end">
@@ -227,7 +229,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     document.addEventListener('DOMContentLoaded', () => {
       const btn = document.getElementById('run-chaos-btn');
       const msg = document.getElementById('chaos-msg');
-      const select = document.querySelector('select');
+      const select = document.getElementById('chaos-type');
 
       if (btn) {
         btn.addEventListener('click', async () => {
@@ -235,11 +237,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           btn.innerText = '⚡ Injecting Fault & Triggering Self-Healing...';
           msg.innerText = 'Transmitting fault injection request to target service...';
 
-          let scenario = 'drift';
-          const val = select ? select.value : '';
-          if (val.includes('LLM')) scenario = 'llm_outage';
-          else if (val.includes('Latency')) scenario = 'latency';
-          else scenario = 'drift';
+          const scenario = select ? select.value : 'drift';
 
           try {
             const res = await fetch('/api/v1/chaos/inject', {
@@ -248,11 +246,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               body: JSON.stringify({ scenario: scenario })
             });
             const data = await res.json();
-            msg.innerText = '✅ Fault injected & AegisOps self-healed: ' + JSON.stringify(data.status);
+            const remediatedCount = (data.remediated_incidents || []).length;
+            msg.innerText = `✅ [${scenario.toUpperCase()}] Injected successfully! AegisOps Supervisor triggered closed-loop remediation (${remediatedCount} incident(s) resolved & verified).`;
             btn.innerText = 'Inject Controlled Fault';
             btn.disabled = false;
           } catch(e) {
-            msg.innerText = 'Injection triggered: ' + e.message;
+            msg.innerText = 'Injection failed or connection error: ' + e.message;
             btn.innerText = 'Inject Controlled Fault';
             btn.disabled = false;
           }
