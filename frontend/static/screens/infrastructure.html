@@ -1,0 +1,305 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Infrastructure Observability — AegisOps</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#090D14',
+        'on-surface': '#F1F5F9',
+        'on-surface-muted': '#94A3B8',
+        'sidebar': '#0C111B',
+        'on-sidebar': '#F1F5F9',
+        'card': '#111827',
+        'on-card': '#F1F5F9',
+        'elevated': '#172033',
+        'on-elevated': '#F1F5F9',
+        'border': '#263244',
+        'border-subtle': '#1E293B',
+        'primary': '#3B82F6',
+        'on-primary': '#090D14',
+        'primary-container': '#002E6A',
+        'on-primary-container': '#D8E2FF',
+        'secondary': '#06B6D4',
+        'on-secondary': '#090D14',
+        'secondary-container': '#003640',
+        'on-secondary-container': '#ACEDFF',
+        'success': '#10B981',
+        'on-success': '#002113',
+        'success-container': '#003824',
+        'on-success-container': '#6FFBBE',
+        'warning': '#F59E0B',
+        'on-warning': '#2A1700',
+        'warning-container': '#472A00',
+        'on-warning-container': '#FFDDB8',
+        'critical': '#EF4444',
+        'on-critical': '#410004',
+        'critical-container': '#68000A',
+        'on-critical-container': '#FFDAD7',
+        'neutral-hover': '#1E293B',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['28px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex bg-surface text-on-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <aside id="app-sidebar" class="w-64 shrink-0 bg-sidebar border-r border-border flex flex-col justify-between min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col">
+        <div class="h-14 px-4 border-b border-border flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-sm bg-primary-container border border-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-primary text-lg" aria-hidden="true">shield_with_heart</span>
+            </div>
+            <div class="min-w-0 sidebar-label">
+              <div class="font-headline text-title-sm text-on-surface">AegisOps</div>
+              <div class="font-label text-label-md text-on-surface-muted">Autonomous AIOps</div>
+            </div>
+          </div>
+        </div>
+        <div class="p-3 border-b border-border-subtle sidebar-label">
+          <select aria-label="Workspace" class="w-full bg-card border border-border rounded-sm px-2.5 py-1.5 font-mono text-mono-sm text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary">
+            <option>prod-ai-core-us-east</option>
+            <option>ml-inference-eu-west</option>
+          </select>
+        </div>
+        <nav aria-label="Primary navigation" class="p-2 flex flex-col gap-0.5">
+          <a href="overview.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg"><span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">dashboard</span><span>Overview</span></a>
+          <a href="infrastructure.html" aria-current="page" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm bg-primary-container text-on-primary-container font-label text-label-lg"><span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">monitoring</span><span>Infrastructure Monitoring</span></a>
+          <a href="incidents.html" class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg"><span class="flex items-center gap-2.5"><span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">crisis_alert</span><span>Incident Management</span></span><span class="px-1.5 py-0.5 rounded-full bg-critical-container text-on-critical-container font-mono text-mono-sm tabular-nums">3</span></a>
+          <a href="investigation.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg"><span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">troubleshoot</span><span>AI Investigation</span></a>
+          <a href="orchestration.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg"><span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">hub</span><span>Agent Orchestration</span></a>
+          <a href="remediation.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg"><span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">healing</span><span>Remediation Center</span></a>
+          <a href="ml_monitoring.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg"><span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">model_training</span><span>ML Model Monitoring</span></a>
+          <a href="llm_observability.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg"><span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">neurology</span><span>LLM Observability</span></a>
+          <a href="pipeline.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg"><span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">account_tree</span><span>Data Pipeline Monitoring</span></a>
+          <a href="memory.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg"><span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">memory</span><span>Incident Intelligence</span></a>
+          <a href="chaos.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg"><span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">bolt</span><span>Chaos Engineering</span></a>
+          <a href="experiments.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg"><span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">science</span><span>Experiments &amp; Evaluation</span></a>
+          <a href="audit_security.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg"><span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">receipt_long</span><span>Audit Logs</span></a>
+          <a href="integrations.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg"><span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">extension</span><span>Integrations</span></a>
+          <a href="settings.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg"><span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">settings</span><span>Settings</span></a>
+        </nav>
+      </div>
+      <div class="p-3 border-t border-border flex flex-col gap-3">
+        <div class="px-2.5 py-2 rounded-sm bg-card border border-border-subtle flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-success shrink-0" aria-hidden="true"></span>
+          <span class="font-label text-label-md text-on-surface-muted">Autonomous Loop: Active</span>
+        </div>
+        <div class="flex items-center gap-2.5 px-1">
+          <div class="w-8 h-8 rounded-full bg-elevated border border-border flex items-center justify-center font-label text-label-md text-on-surface shrink-0">EV</div>
+          <div class="min-w-0"><div class="font-label text-label-lg text-on-surface">Elena Vance</div><div class="font-label text-label-md text-on-surface-muted">Principal SRE</div></div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="sticky top-0 z-20 h-14 bg-sidebar border-b border-border px-6 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="font-label text-label-md text-on-surface-muted">AegisOps</span>
+          <span class="text-on-surface-muted" aria-hidden="true">/</span>
+          <span class="font-title text-title-sm text-on-surface whitespace-nowrap">Infrastructure Observability</span>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <span class="px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-md flex items-center gap-1.5 whitespace-nowrap">
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">science</span>
+            <span>Demo Mode</span>
+          </span>
+          <select aria-label="Time range" class="bg-card border border-border rounded-sm px-2.5 py-1.5 font-label text-label-md text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary">
+            <option>Last 15m</option>
+            <option selected>Last 1h</option>
+            <option>Last 6h</option>
+            <option>Last 24h</option>
+            <option>Last 7d</option>
+          </select>
+        </div>
+      </header>
+
+      <main class="flex-1 p-6 flex flex-col gap-6 max-w-[1600px] w-full mx-auto">
+        <section class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-col gap-1">
+            <h1 class="font-headline text-headline-lg text-on-surface">Infrastructure Observability</h1>
+            <p class="font-body text-body-md text-on-surface-muted">Real-time compute, network, database pool, and container health telemetry.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" data-filter="all" class="svc-filter px-3 py-1.5 rounded-sm bg-primary text-on-primary font-label text-label-md">All (8)</button>
+            <button type="button" data-filter="Healthy" class="svc-filter px-3 py-1.5 rounded-sm bg-card border border-border font-label text-label-md text-on-surface-muted hover:text-on-surface">Healthy</button>
+            <button type="button" data-filter="Degraded" class="svc-filter px-3 py-1.5 rounded-sm bg-card border border-border font-label text-label-md text-on-surface-muted hover:text-on-surface">Degraded</button>
+            <button type="button" data-filter="Critical" class="svc-filter px-3 py-1.5 rounded-sm bg-card border border-border font-label text-label-md text-on-surface-muted hover:text-on-surface">Critical</button>
+          </div>
+        </section>
+
+        <!-- 4 Telemetry Charts -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <article class="bg-card border border-border rounded p-4 flex flex-col gap-2">
+            <div class="flex items-center justify-between"><h2 class="font-title text-title-sm text-on-surface">CPU &amp; Memory Saturation</h2><span class="font-mono text-mono-sm text-primary tabular-nums">CPU 68.4% · RAM 74.1%</span></div>
+            <svg viewBox="0 0 480 120" class="w-full h-28" role="img" aria-label="CPU and Memory Chart"><line x1="0" y1="40" x2="480" y2="40" stroke="#1E293B"></line><line x1="0" y1="80" x2="480" y2="80" stroke="#1E293B"></line><polyline fill="none" stroke="#3B82F6" stroke-width="2" points="0,70 80,66 160,62 240,48 320,38 400,44 480,42"></polyline><polyline fill="none" stroke="#06B6D4" stroke-width="2" points="0,56 80,54 160,52 240,46 320,42 400,40 480,38"></polyline></svg>
+          </article>
+          <article class="bg-card border border-border rounded p-4 flex flex-col gap-2">
+            <div class="flex items-center justify-between"><h2 class="font-title text-title-sm text-on-surface">Network Traffic &amp; DB Connections</h2><span class="font-mono text-mono-sm text-secondary tabular-nums">1.42 Gbps · 148 / 200 Conns</span></div>
+            <svg viewBox="0 0 480 120" class="w-full h-28" role="img" aria-label="Network and DB Chart"><line x1="0" y1="40" x2="480" y2="40" stroke="#1E293B"></line><line x1="0" y1="80" x2="480" y2="80" stroke="#1E293B"></line><polyline fill="none" stroke="#10B981" stroke-width="2" points="0,84 80,76 160,70 240,58 320,64 400,52 480,48"></polyline><polyline fill="none" stroke="#F59E0B" stroke-width="2" points="0,92 80,90 160,82 240,68 320,54 400,66 480,74"></polyline></svg>
+          </article>
+        </section>
+
+        <!-- Service Inventory Table -->
+        <section class="bg-card border border-border rounded overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-elevated border-b border-border">
+              <tr>
+                <th scope="col" class="px-4 py-2.5 font-label text-label-md text-on-surface-muted">Service Name</th>
+                <th scope="col" class="px-4 py-2.5 font-label text-label-md text-on-surface-muted">Type</th>
+                <th scope="col" class="px-4 py-2.5 font-label text-label-md text-on-surface-muted">Status</th>
+                <th scope="col" class="px-4 py-2.5 font-label text-label-md text-on-surface-muted">CPU</th>
+                <th scope="col" class="px-4 py-2.5 font-label text-label-md text-on-surface-muted">Memory</th>
+                <th scope="col" class="px-4 py-2.5 font-label text-label-md text-on-surface-muted">p95 Latency</th>
+                <th scope="col" class="px-4 py-2.5 font-label text-label-md text-on-surface-muted">Error Rate</th>
+                <th scope="col" class="px-4 py-2.5 font-label text-label-md text-on-surface-muted">Uptime</th>
+              </tr>
+            </thead>
+            <tbody id="svc-tbody" class="divide-y divide-border-subtle font-mono text-mono-sm tabular-nums">
+              <tr data-status="Critical" class="hover:bg-neutral-hover">
+                <td class="px-4 py-3 font-body text-body-sm text-on-surface">Recommendation Service</td>
+                <td class="px-4 py-3 text-on-surface-muted">ML Inference</td>
+                <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-critical-container text-on-critical-container font-label text-label-md">Critical</span></td>
+                <td class="px-4 py-3 text-critical">92.4%</td>
+                <td class="px-4 py-3 text-on-surface">84.0%</td>
+                <td class="px-4 py-3 text-critical">840ms</td>
+                <td class="px-4 py-3 text-critical">2.40%</td>
+                <td class="px-4 py-3 text-on-surface-muted">99.12%</td>
+              </tr>
+              <tr data-status="Degraded" class="hover:bg-neutral-hover">
+                <td class="px-4 py-3 font-body text-body-sm text-on-surface">ML Inference Engine</td>
+                <td class="px-4 py-3 text-on-surface-muted">ONNX Runtime</td>
+                <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-md">Degraded</span></td>
+                <td class="px-4 py-3 text-warning">78.1%</td>
+                <td class="px-4 py-3 text-on-surface">71.2%</td>
+                <td class="px-4 py-3 text-warning">142ms</td>
+                <td class="px-4 py-3 text-warning">0.18%</td>
+                <td class="px-4 py-3 text-on-surface-muted">99.84%</td>
+              </tr>
+              <tr data-status="Healthy" class="hover:bg-neutral-hover">
+                <td class="px-4 py-3 font-body text-body-sm text-on-surface">API Gateway</td>
+                <td class="px-4 py-3 text-on-surface-muted">FastAPI Edge</td>
+                <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md">Healthy</span></td>
+                <td class="px-4 py-3 text-on-surface">41.2%</td>
+                <td class="px-4 py-3 text-on-surface">52.4%</td>
+                <td class="px-4 py-3 text-success">18ms</td>
+                <td class="px-4 py-3 text-success">0.01%</td>
+                <td class="px-4 py-3 text-on-surface-muted">99.99%</td>
+              </tr>
+              <tr data-status="Healthy" class="hover:bg-neutral-hover">
+                <td class="px-4 py-3 font-body text-body-sm text-on-surface">PostgreSQL Primary</td>
+                <td class="px-4 py-3 text-on-surface-muted">Database</td>
+                <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md">Healthy</span></td>
+                <td class="px-4 py-3 text-on-surface">38.0%</td>
+                <td class="px-4 py-3 text-on-surface">66.5%</td>
+                <td class="px-4 py-3 text-success">9ms</td>
+                <td class="px-4 py-3 text-success">0.00%</td>
+                <td class="px-4 py-3 text-on-surface-muted">99.99%</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const btns = document.querySelectorAll('.svc-filter');
+      const rows = document.querySelectorAll('#svc-tbody tr');
+      btns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const f = btn.getAttribute('data-filter');
+          rows.forEach(function (r) {
+            r.classList.toggle('hidden', f !== 'all' && r.getAttribute('data-status') !== f);
+          });
+        });
+      });
+    })();
+  </script>
+
+
+
+    <script>
+    // Live AegisOps Real-Time Backend Status Indicator
+    window.addEventListener('DOMContentLoaded', () => {
+        const checkStatus = async () => {
+            try {
+                const res = await fetch('/health');
+                const data = await res.json();
+                const indicator = document.getElementById('live-status-pill');
+                if (indicator) {
+                    indicator.innerText = data.status === 'healthy' ? 'AUTONOMOUS ACTIVE' : 'SYSTEM DEGRADED';
+                }
+            } catch (e) {}
+        };
+        checkStatus();
+        setInterval(checkStatus, 5000);
+    });
+    </script>
+    
+</body></html>

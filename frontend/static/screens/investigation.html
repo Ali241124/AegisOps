@@ -1,0 +1,423 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Investigation Center — AegisOps</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#090D14',
+        'on-surface': '#F1F5F9',
+        'on-surface-muted': '#94A3B8',
+        'sidebar': '#0C111B',
+        'on-sidebar': '#F1F5F9',
+        'card': '#111827',
+        'on-card': '#F1F5F9',
+        'elevated': '#172033',
+        'on-elevated': '#F1F5F9',
+        'border': '#263244',
+        'border-subtle': '#1E293B',
+        'primary': '#3B82F6',
+        'on-primary': '#090D14',
+        'primary-container': '#002E6A',
+        'on-primary-container': '#D8E2FF',
+        'secondary': '#06B6D4',
+        'on-secondary': '#090D14',
+        'secondary-container': '#003640',
+        'on-secondary-container': '#ACEDFF',
+        'success': '#10B981',
+        'on-success': '#002113',
+        'success-container': '#003824',
+        'on-success-container': '#6FFBBE',
+        'warning': '#F59E0B',
+        'on-warning': '#2A1700',
+        'warning-container': '#472A00',
+        'on-warning-container': '#FFDDB8',
+        'critical': '#EF4444',
+        'on-critical': '#410004',
+        'critical-container': '#68000A',
+        'on-critical-container': '#FFDAD7',
+        'neutral-hover': '#1E293B',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['28px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex bg-surface text-on-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Persistent Left Sidebar (Shell Parity) -->
+    <aside id="app-sidebar" class="w-64 shrink-0 bg-sidebar border-r border-border flex flex-col justify-between min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col">
+        <div class="h-14 px-4 border-b border-border flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-sm bg-primary-container border border-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-primary text-lg" aria-hidden="true">shield_with_heart</span>
+            </div>
+            <div class="min-w-0 sidebar-label">
+              <div class="font-headline text-title-sm text-on-surface">AegisOps</div>
+              <div class="font-label text-label-md text-on-surface-muted">Autonomous AIOps</div>
+            </div>
+          </div>
+          <button id="sidebar-toggle" type="button" aria-label="Toggle sidebar" class="w-7 h-7 rounded-sm bg-elevated border border-border flex items-center justify-center text-on-surface-muted hover:text-on-surface hover:bg-neutral-hover">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">dock_to_left</span>
+          </button>
+        </div>
+
+        <div class="p-3 border-b border-border-subtle sidebar-label">
+          <select aria-label="Workspace" class="w-full bg-card border border-border rounded-sm px-2.5 py-1.5 font-mono text-mono-sm text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary">
+            <option value="prod-ai-core">prod-ai-core-us-east</option>
+            <option value="ml-inference-eu">ml-inference-eu-west</option>
+          </select>
+        </div>
+
+        <nav aria-label="Primary navigation" class="p-2 flex flex-col gap-0.5">
+          <a href="overview.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">dashboard</span>
+            <span class="sidebar-label">Overview</span>
+          </a>
+          <a href="infrastructure.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">monitoring</span>
+            <span class="sidebar-label">Infrastructure Monitoring</span>
+          </a>
+          <a href="incidents.html" class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg">
+            <span class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">crisis_alert</span>
+              <span class="sidebar-label">Incident Management</span>
+            </span>
+            <span class="sidebar-label px-1.5 py-0.5 rounded-full bg-critical-container text-on-critical-container font-mono text-mono-sm tabular-nums">3</span>
+          </a>
+          <a href="investigation.html" aria-current="page" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm bg-primary-container text-on-primary-container font-label text-label-lg">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">troubleshoot</span>
+            <span class="sidebar-label">AI Investigation</span>
+          </a>
+          <a href="orchestration.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">hub</span>
+            <span class="sidebar-label">Agent Orchestration</span>
+          </a>
+          <a href="remediation.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">healing</span>
+            <span class="sidebar-label">Remediation Center</span>
+          </a>
+          <a href="ml_monitoring.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">model_training</span>
+            <span class="sidebar-label">ML Model Monitoring</span>
+          </a>
+          <a href="llm_observability.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">neurology</span>
+            <span class="sidebar-label">LLM Observability</span>
+          </a>
+          <a href="pipeline.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">account_tree</span>
+            <span class="sidebar-label">Data Pipeline Monitoring</span>
+          </a>
+          <a href="memory.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">memory</span>
+            <span class="sidebar-label">Incident Intelligence</span>
+          </a>
+          <a href="chaos.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">bolt</span>
+            <span class="sidebar-label">Chaos Engineering</span>
+          </a>
+          <a href="experiments.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">science</span>
+            <span class="sidebar-label">Experiments &amp; Evaluation</span>
+          </a>
+          <a href="audit_security.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">receipt_long</span>
+            <span class="sidebar-label">Audit Logs</span>
+          </a>
+          <a href="integrations.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">extension</span>
+            <span class="sidebar-label">Integrations</span>
+          </a>
+          <a href="settings.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">settings</span>
+            <span class="sidebar-label">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-3 border-t border-border flex flex-col gap-3">
+        <div class="px-2.5 py-2 rounded-sm bg-card border border-border-subtle flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-success shrink-0" aria-hidden="true"></span>
+          <span class="sidebar-label font-label text-label-md text-on-surface-muted">Autonomous Loop: Active</span>
+        </div>
+        <div class="flex items-center gap-2.5 px-1">
+          <div class="w-8 h-8 rounded-full bg-elevated border border-border flex items-center justify-center font-label text-label-md text-on-surface shrink-0">EV</div>
+          <div class="min-w-0 sidebar-label">
+            <div class="font-label text-label-lg text-on-surface">Elena Vance</div>
+            <div class="font-label text-label-md text-on-surface-muted">Principal SRE</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="sticky top-0 z-20 h-14 bg-sidebar border-b border-border px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="font-label text-label-md text-on-surface-muted">AegisOps</span>
+          <span class="text-on-surface-muted" aria-hidden="true">/</span>
+          <span class="font-title text-title-sm text-on-surface">AI Investigation Center</span>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <span class="px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-md flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">science</span>
+            <span>Demo Mode · Simulated</span>
+          </span>
+          <button id="rerun-btn" type="button" class="px-3 py-1.5 rounded-sm bg-elevated border border-border font-label text-label-lg text-on-surface hover:border-primary">Re-run Analysis</button>
+          <button id="start-inv-btn" type="button" class="px-3.5 py-1.5 rounded-sm bg-primary text-on-primary font-label text-label-lg hover:opacity-90">Start Investigation</button>
+        </div>
+      </header>
+
+      <!-- Three-Column Investigation Layout -->
+      <main class="flex-1 p-6 grid grid-cols-1 lg:grid-cols-12 gap-4 max-w-[1600px] w-full mx-auto">
+        <!-- Left Column: Incident Selector & Active Investigations (3 cols) -->
+        <section aria-label="Active Investigations" class="lg:col-span-3 bg-card border border-border rounded p-4 flex flex-col gap-3">
+          <h1 class="font-title text-title-md text-on-surface">Active Investigations</h1>
+          <div class="flex flex-col gap-2">
+            <button type="button" class="text-left p-3 rounded-sm bg-elevated border border-primary flex flex-col gap-1">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-mono-sm text-on-primary-container tabular-nums">INC-2409</span>
+                <span class="px-2 py-0.5 rounded-full bg-critical-container text-on-critical-container font-label text-label-md">Critical</span>
+              </div>
+              <div class="font-title text-title-sm text-on-surface">Recommendation Latency</div>
+              <div class="font-label text-label-md text-secondary">Stage: Plan Generated</div>
+            </button>
+            <button type="button" class="text-left p-3 rounded-sm bg-surface border border-border hover:border-primary flex flex-col gap-1">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-mono-sm text-primary tabular-nums">INC-2408</span>
+                <span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-md">High</span>
+              </div>
+              <div class="font-title text-title-sm text-on-surface">Feature PSI Drift</div>
+              <div class="font-label text-label-md text-on-surface-muted">Stage: Diagnosed</div>
+            </button>
+            <button type="button" class="text-left p-3 rounded-sm bg-surface border border-border hover:border-primary flex flex-col gap-1">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-mono-sm text-primary tabular-nums">INC-2406</span>
+                <span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-md">Medium</span>
+              </div>
+              <div class="font-title text-title-sm text-on-surface">Anthropic Timeout Spike</div>
+              <div class="font-label text-label-md text-on-surface-muted">Stage: Correlating Events</div>
+            </button>
+          </div>
+        </section>
+
+        <!-- Center Column: 7-Stage Workflow, Findings, Evidence vs Hypotheses (5 cols) -->
+        <section aria-label="Investigation Analysis" class="lg:col-span-5 flex flex-col gap-4">
+          <!-- 7-Stage Workflow Bar -->
+          <div class="bg-card border border-border rounded p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <h2 class="font-title text-title-sm text-on-surface">Investigation Workflow</h2>
+              <span class="font-mono text-mono-sm text-success tabular-nums">7 / 7 Stages Complete</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-label text-label-md">
+              <span class="px-2 py-1 rounded-sm bg-success-container text-on-success-container">1. Evidence</span>
+              <span class="px-2 py-1 rounded-sm bg-success-container text-on-success-container">2. Metrics</span>
+              <span class="px-2 py-1 rounded-sm bg-success-container text-on-success-container">3. Logs</span>
+              <span class="px-2 py-1 rounded-sm bg-success-container text-on-success-container">4. Traces</span>
+              <span class="px-2 py-1 rounded-sm bg-success-container text-on-success-container">5. Correlate</span>
+              <span class="px-2 py-1 rounded-sm bg-success-container text-on-success-container">6. Root Cause</span>
+              <span class="px-2 py-1 rounded-sm bg-primary-container text-on-primary-container">7. Plan Ready</span>
+            </div>
+          </div>
+
+          <!-- Epistemic Distinction: Confirmed Evidence vs Suspected Cause vs Hypothesis -->
+          <div class="bg-card border border-border rounded p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <h2 class="font-title text-title-md text-on-surface">Root Cause Analysis</h2>
+              <span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md">AI-Assisted · Verified</span>
+            </div>
+
+            <div class="p-3 rounded-sm bg-success-container/30 border border-success flex flex-col gap-1">
+              <div class="font-label text-label-md text-success">Confirmed Evidence</div>
+              <p class="font-body text-body-sm text-on-surface">Worker thread pool utilization hit 98.6% at 10:29:40 UTC immediately following deployment <span class="font-mono text-mono-sm">rec-v2.4.1</span>.</p>
+            </div>
+
+            <div class="p-3 rounded-sm bg-warning-container/30 border border-warning flex flex-col gap-1">
+              <div class="font-label text-label-md text-warning">Primary Suspected Cause (91% Confidence)</div>
+              <p class="font-body text-body-sm text-on-surface text-balance">Synchronous ONNX batching regression in <span class="font-mono text-mono-sm">rec-v2.4.1</span> blocks event-loop workers under load.</p>
+            </div>
+
+            <div class="p-3 rounded-sm bg-elevated border border-border flex flex-col gap-1">
+              <div class="font-label text-label-md text-on-surface-muted">Unverified Hypothesis</div>
+              <p class="font-body text-body-sm text-on-surface-muted">Secondary Redis cache miss rate (14%) may amplify queue depth, but lacks direct trace correlation.</p>
+            </div>
+
+            <div class="flex items-center gap-2 pt-1">
+              <button id="gen-plan-btn" type="button" class="px-3.5 py-2 rounded-sm bg-primary text-on-primary font-label text-label-lg hover:opacity-90 whitespace-nowrap">Remediation Plan</button>
+              <button id="export-report-btn" type="button" class="px-3.5 py-2 rounded-sm bg-elevated border border-border font-label text-label-lg text-on-surface hover:border-primary whitespace-nowrap">Export Report</button>
+            </div>
+          </div>
+
+          <!-- Structured Agent Findings -->
+          <div class="bg-card border border-border rounded p-4 flex flex-col gap-3">
+            <h2 class="font-title text-title-sm text-on-surface">Agent Findings</h2>
+            <article class="p-3 rounded-sm bg-surface border border-border flex flex-col gap-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-mono-sm text-secondary">Investigation Agent</span>
+                <span class="font-mono text-mono-sm text-success tabular-nums">Confidence: 0.91</span>
+              </div>
+              <div class="font-title text-title-sm text-on-surface">Trace span bottleneck in infer_batch()</div>
+              <p class="font-body text-body-sm text-on-surface-muted">94% of slow traces spend &gt;720ms inside <span class="font-mono text-mono-sm">onnxruntime.InferenceSession.run</span>.</p>
+            </article>
+          </div>
+        </section>
+
+        <!-- Right Column: Metrics, Logs, Traces (4 cols) -->
+        <section aria-label="Supporting Telemetry" class="lg:col-span-4 flex flex-col gap-4">
+          <div class="bg-card border border-border rounded p-4 flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <h2 class="font-title text-title-sm text-on-surface">Correlated Latency Metric</h2>
+              <span class="font-mono text-mono-sm text-critical tabular-nums">840ms p95</span>
+            </div>
+            <svg viewBox="0 0 360 110" class="w-full h-28" role="img" aria-label="Recommendation Latency Spike">
+              <line x1="0" y1="30" x2="360" y2="30" stroke="#1E293B" stroke-width="1"></line>
+              <line x1="0" y1="70" x2="360" y2="70" stroke="#1E293B" stroke-width="1"></line>
+              <polyline fill="none" stroke="#EF4444" stroke-width="2" points="0,90 60,88 120,86 180,82 220,38 260,22 300,24 360,26"></polyline>
+            </svg>
+          </div>
+
+          <div class="bg-card border border-border rounded p-4 flex flex-col gap-2">
+            <h2 class="font-title text-title-sm text-on-surface">Relevant Logs</h2>
+            <pre class="p-3 rounded-sm bg-surface border border-border font-mono text-mono-sm text-on-surface-muted overflow-x-auto leading-relaxed">10:30:11Z WARN  rec-svc worker-04 queue depth=184
+10:30:14Z ERROR rec-svc timeout in infer_batch() 842ms
+10:30:18Z INFO  aegis-monitor triggered INC-2409</pre>
+          </div>
+
+          <div class="bg-card border border-border rounded p-4 flex flex-col gap-2">
+            <h2 class="font-title text-title-sm text-on-surface">Distributed Trace</h2>
+            <div class="flex flex-col gap-2 font-mono text-mono-sm tabular-nums">
+              <div class="flex items-center justify-between">
+                <span class="text-on-surface">api-gateway</span>
+                <span class="text-on-surface-muted">848ms</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-elevated overflow-hidden">
+                <div class="h-full bg-primary w-full"></div>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-on-surface">rec-svc.infer_batch</span>
+                <span class="text-critical">742ms</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-elevated overflow-hidden">
+                <div class="h-full bg-critical w-[87%]"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast-banner" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded bg-elevated border border-primary text-on-surface font-body text-body-sm"></div>
+
+  <script>
+    (function () {
+      const toast = document.getElementById('toast-banner');
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.remove('hidden');
+        setTimeout(function () { toast.classList.add('hidden'); }, 3000);
+      }
+      document.getElementById('start-inv-btn').addEventListener('click', function () {
+        showToast('Demo Mode: Autonomous investigation pipeline started for INC-2409.');
+      });
+      document.getElementById('rerun-btn').addEventListener('click', function () {
+        showToast('Demo Mode: Re-running multi-agent root-cause correlation...');
+      });
+      document.getElementById('gen-plan-btn').addEventListener('click', function () {
+        showToast('Demo Mode: Remediation plan generated and sent to Safety Agent.');
+      });
+      document.getElementById('export-report-btn').addEventListener('click', function () {
+        showToast('Demo Mode: Investigation report JSON prepared.');
+      });
+      // phase 2 blockers removed
+      });
+    })();
+  </script>
+
+
+
+    <script>
+    // Live AegisOps Real-Time Backend Status Indicator
+    window.addEventListener('DOMContentLoaded', () => {
+        const checkStatus = async () => {
+            try {
+                const res = await fetch('/health');
+                const data = await res.json();
+                const indicator = document.getElementById('live-status-pill');
+                if (indicator) {
+                    indicator.innerText = data.status === 'healthy' ? 'AUTONOMOUS ACTIVE' : 'SYSTEM DEGRADED';
+                }
+            } catch (e) {}
+        };
+        checkStatus();
+        setInterval(checkStatus, 5000);
+    });
+    </script>
+    
+</body></html>

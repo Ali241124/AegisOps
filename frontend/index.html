@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AegisOps — Autonomous AI Operations Command Center</title>
+    <!-- Tailwind CSS with custom plugins and config -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script>
+      globalThis.tailwind = globalThis.tailwind || {};
+      globalThis.tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              'surface': '#090D14',
+              'on-surface': '#F1F5F9',
+              'on-surface-muted': '#94A3B8',
+              'sidebar': '#0C111B',
+              'on-sidebar': '#F1F5F9',
+              'card': '#111827',
+              'on-card': '#F1F5F9',
+              'elevated': '#172033',
+              'on-elevated': '#F1F5F9',
+              'border': '#263244',
+              'border-subtle': '#1E293B',
+              'primary': '#3B82F6',
+              'on-primary': '#090D14',
+              'primary-container': '#002E6A',
+              'on-primary-container': '#D8E2FF',
+              'secondary': '#06B6D4',
+              'on-secondary': '#090D14',
+              'secondary-container': '#003640',
+              'on-secondary-container': '#ACEDFF',
+              'success': '#10B981',
+              'on-success': '#002113',
+              'success-container': '#003824',
+              'on-success-container': '#6FFBBE',
+              'warning': '#F59E0B',
+              'on-warning': '#2A1700',
+              'warning-container': '#472A00',
+              'on-warning-container': '#FFDDB8',
+              'critical': '#EF4444',
+              'on-critical': '#410004',
+              'critical-container': '#68000A',
+              'on-critical-container': '#FFDAD7',
+              'neutral-hover': '#1E293B',
+            },
+            fontFamily: {
+              display: ['"Inter"', 'sans-serif'],
+              headline: ['"Inter"', 'sans-serif'],
+              title: ['"Inter"', 'sans-serif'],
+              body: ['"Inter"', 'sans-serif'],
+              label: ['"Inter"', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'monospace'],
+            }
+          }
+        }
+      };
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
+    <style>
+      .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+        display: inline-block;
+        width: 1em;
+        height: 1em;
+        line-height: 1 !important;
+        box-sizing: content-box;
+        overflow: hidden;
+        white-space: nowrap;
+        direction: ltr;
+        vertical-align: middle;
+      }
+    </style>
+  </head>
+  <body class="bg-surface text-on-surface font-body antialiased selection:bg-primary-container selection:text-on-primary-container">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -15,9 +15,10 @@ def test_full_system_health():
     assert res.json()["status"] == "healthy"
 
 def test_dashboard_renders_cleanly():
-    res = platform_client.get("/dashboard")
+    res = platform_client.get("/dashboard", follow_redirects=True)
     assert res.status_code == 200
-    assert "AegisOps Command Center" in res.text
+    assert "AegisOps" in res.text
+    assert "<html" in res.text
 
 def test_manual_evaluate_and_incident_reporting():
     res = platform_client.get("/api/v1/incidents")

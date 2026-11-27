@@ -1,0 +1,470 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Incident Management — AegisOps</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#090D14',
+        'on-surface': '#F1F5F9',
+        'on-surface-muted': '#94A3B8',
+        'sidebar': '#0C111B',
+        'on-sidebar': '#F1F5F9',
+        'card': '#111827',
+        'on-card': '#F1F5F9',
+        'elevated': '#172033',
+        'on-elevated': '#F1F5F9',
+        'border': '#263244',
+        'border-subtle': '#1E293B',
+        'primary': '#3B82F6',
+        'on-primary': '#090D14',
+        'primary-container': '#002E6A',
+        'on-primary-container': '#D8E2FF',
+        'secondary': '#06B6D4',
+        'on-secondary': '#090D14',
+        'secondary-container': '#003640',
+        'on-secondary-container': '#ACEDFF',
+        'success': '#10B981',
+        'on-success': '#002113',
+        'success-container': '#003824',
+        'on-success-container': '#6FFBBE',
+        'warning': '#F59E0B',
+        'on-warning': '#2A1700',
+        'warning-container': '#472A00',
+        'on-warning-container': '#FFDDB8',
+        'critical': '#EF4444',
+        'on-critical': '#410004',
+        'critical-container': '#68000A',
+        'on-critical-container': '#FFDAD7',
+        'neutral-hover': '#1E293B',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['28px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex bg-surface text-on-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Persistent Left Sidebar (Shell Parity) -->
+    <aside id="app-sidebar" class="w-64 shrink-0 bg-sidebar border-r border-border flex flex-col justify-between min-h-[1024px] transition-transform duration-surface-enter" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col">
+        <div class="h-14 px-4 border-b border-border flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-sm bg-primary-container border border-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-primary text-lg" aria-hidden="true">shield_with_heart</span>
+            </div>
+            <div class="min-w-0 sidebar-label">
+              <div class="font-headline text-title-sm text-on-surface">AegisOps</div>
+              <div class="font-label text-label-md text-on-surface-muted">Autonomous AIOps</div>
+            </div>
+          </div>
+          <button id="sidebar-toggle" type="button" aria-label="Toggle sidebar" class="w-7 h-7 rounded-sm bg-elevated border border-border flex items-center justify-center text-on-surface-muted hover:text-on-surface hover:bg-neutral-hover">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">dock_to_left</span>
+          </button>
+        </div>
+
+        <div class="p-3 border-b border-border-subtle sidebar-label">
+          <select aria-label="Workspace" class="w-full bg-card border border-border rounded-sm px-2.5 py-1.5 font-mono text-mono-sm text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary">
+            <option value="prod-ai-core">prod-ai-core-us-east</option>
+            <option value="ml-inference-eu">ml-inference-eu-west</option>
+            <option value="llm-gateway-global">llm-gateway-global</option>
+          </select>
+        </div>
+
+        <nav aria-label="Primary navigation" class="p-2 flex flex-col gap-0.5">
+          <a href="overview.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">dashboard</span>
+            <span class="sidebar-label">Overview</span>
+          </a>
+          <a href="infrastructure.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">monitoring</span>
+            <span class="sidebar-label">Infrastructure Monitoring</span>
+          </a>
+          <a href="incidents.html" aria-current="page" class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-sm bg-primary-container text-on-primary-container font-label text-label-lg">
+            <span class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">crisis_alert</span>
+              <span class="sidebar-label">Incident Management</span>
+            </span>
+            <span class="sidebar-label px-1.5 py-0.5 rounded-full bg-critical-container text-on-critical-container font-mono text-mono-sm tabular-nums">3</span>
+          </a>
+          <a href="investigation.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">troubleshoot</span>
+            <span class="sidebar-label">AI Investigation</span>
+          </a>
+          <a href="orchestration.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">hub</span>
+            <span class="sidebar-label">Agent Orchestration</span>
+          </a>
+          <a href="remediation.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">healing</span>
+            <span class="sidebar-label">Remediation Center</span>
+          </a>
+          <a href="ml_monitoring.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">model_training</span>
+            <span class="sidebar-label">ML Model Monitoring</span>
+          </a>
+          <a href="llm_observability.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">neurology</span>
+            <span class="sidebar-label">LLM Observability</span>
+          </a>
+          <a href="pipeline.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">account_tree</span>
+            <span class="sidebar-label">Data Pipeline Monitoring</span>
+          </a>
+          <a href="memory.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">memory</span>
+            <span class="sidebar-label">Incident Intelligence</span>
+          </a>
+          <a href="chaos.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">bolt</span>
+            <span class="sidebar-label">Chaos Engineering</span>
+          </a>
+          <a href="experiments.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">science</span>
+            <span class="sidebar-label">Experiments &amp; Evaluation</span>
+          </a>
+          <a href="audit_security.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">receipt_long</span>
+            <span class="sidebar-label">Audit Logs</span>
+          </a>
+          <a href="integrations.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">extension</span>
+            <span class="sidebar-label">Integrations</span>
+          </a>
+          <a href="settings.html" class="flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-on-surface-muted hover:bg-neutral-hover hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">settings</span>
+            <span class="sidebar-label">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-3 border-t border-border flex flex-col gap-3">
+        <div class="px-2.5 py-2 rounded-sm bg-card border border-border-subtle flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-success shrink-0" aria-hidden="true"></span>
+          <span class="sidebar-label font-label text-label-md text-on-surface-muted">Autonomous Loop: Active</span>
+        </div>
+        <div class="flex items-center gap-2.5 px-1">
+          <div class="w-8 h-8 rounded-full bg-elevated border border-border flex items-center justify-center font-label text-label-md text-on-surface shrink-0">EV</div>
+          <div class="min-w-0 sidebar-label">
+            <div class="font-label text-label-lg text-on-surface">Elena Vance</div>
+            <div class="font-label text-label-md text-on-surface-muted">Principal SRE</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Command Bar -->
+      <header class="sticky top-0 z-20 h-14 bg-sidebar border-b border-border px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="font-label text-label-md text-on-surface-muted">AegisOps</span>
+          <span class="text-on-surface-muted" aria-hidden="true">/</span>
+          <span class="font-title text-title-sm text-on-surface">Incident Management</span>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <span class="px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-md flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">science</span>
+            <span>Demo Mode · Simulated</span>
+          </span>
+          <button type="button" class="flex items-center gap-2 px-3 py-1.5 rounded-sm bg-card border border-border text-on-surface-muted hover:text-on-surface font-body text-body-sm">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">search</span>
+            <span>Search incidents...</span>
+            <kbd class="px-1.5 py-0.5 rounded-xs bg-elevated border border-border font-mono text-mono-sm text-on-surface-muted">Ctrl+K</kbd>
+          </button>
+          <select aria-label="Time range" class="bg-card border border-border rounded-sm px-2.5 py-1.5 font-label text-label-md text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary">
+            <option>Last 1 hour</option>
+            <option>Last 24 hours</option>
+            <option>Last 7 days</option>
+          </select>
+          <select aria-label="Environment" class="bg-card border border-border rounded-sm px-2.5 py-1.5 font-label text-label-md text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary">
+            <option>Production</option>
+            <option>Staging</option>
+            <option>Development</option>
+          </select>
+          <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-mono text-mono-sm tabular-nums">
+            <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+            <span>99.4%</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-1 p-6 flex flex-col gap-6 max-w-[1600px] w-full mx-auto">
+        <!-- Header & Incident Stats -->
+        <section class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-col gap-1">
+            <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Incident Management</h1>
+            <p class="font-body text-body-md text-on-surface-muted">Autonomous detection, root-cause diagnosis, policy validation, and closed-loop recovery.</p>
+          </div>
+          <div class="flex items-center gap-3 font-mono text-mono-sm tabular-nums">
+            <span class="px-3 py-1.5 rounded-sm bg-card border border-border text-critical">1 Critical</span>
+            <span class="px-3 py-1.5 rounded-sm bg-card border border-border text-warning">2 Awaiting Approval</span>
+            <span class="px-3 py-1.5 rounded-sm bg-card border border-border text-success">12 Resolved (24h)</span>
+          </div>
+        </section>
+
+        <!-- Multi-Criteria Filter Bar -->
+        <section aria-label="Incident Filters" class="bg-card border border-border rounded p-3 flex flex-wrap items-center gap-3">
+          <input id="inc-search" type="search" placeholder="Search ID, title, or component..." class="bg-surface border border-border rounded-sm px-3 py-1.5 font-body text-body-sm text-on-surface placeholder-on-surface-muted w-64 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary">
+          <select id="filter-severity" aria-label="Filter by severity" class="bg-surface border border-border rounded-sm px-2.5 py-1.5 font-label text-label-md text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary">
+            <option value="all">All Severities</option>
+            <option value="Critical">Critical</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+          <select id="filter-status" aria-label="Filter by status" class="bg-surface border border-border rounded-sm px-2.5 py-1.5 font-label text-label-md text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary">
+            <option value="all">All Statuses</option>
+            <option value="Awaiting Approval">Awaiting Approval</option>
+            <option value="Investigating">Investigating</option>
+            <option value="Diagnosed">Diagnosed</option>
+            <option value="Resolved">Resolved</option>
+          </select>
+          <select id="filter-service" aria-label="Filter by service" class="bg-surface border border-border rounded-sm px-2.5 py-1.5 font-label text-label-md text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary">
+            <option value="all">All Services</option>
+            <option value="Recommendation Service">Recommendation Service</option>
+            <option value="ML Inference Engine">ML Inference Engine</option>
+            <option value="PostgreSQL">PostgreSQL</option>
+            <option value="LLM Chatbot">LLM Chatbot</option>
+          </select>
+        </section>
+
+        <!-- Split View: Incident Table + Active Investigation Drawer -->
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
+          <!-- Incident Table (2 cols) -->
+          <section class="xl:col-span-2 bg-card border border-border rounded overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-elevated border-b border-border">
+                <tr>
+                  <th scope="col" class="px-4 py-2.5 font-label text-label-md text-on-surface-muted">ID</th>
+                  <th scope="col" class="px-4 py-2.5 font-label text-label-md text-on-surface-muted">Title &amp; Component</th>
+                  <th scope="col" class="px-4 py-2.5 font-label text-label-md text-on-surface-muted">Severity</th>
+                  <th scope="col" class="px-4 py-2.5 font-label text-label-md text-on-surface-muted">Status</th>
+                  <th scope="col" class="px-4 py-2.5 font-label text-label-md text-on-surface-muted">Agent</th>
+                  <th scope="col" class="px-4 py-2.5 font-label text-label-md text-on-surface-muted">Created</th>
+                </tr>
+              </thead>
+              <tbody id="incident-tbody" class="divide-y divide-border-subtle">
+                <tr data-severity="Critical" data-status="Awaiting Approval" data-service="Recommendation Service" class="bg-elevated cursor-pointer">
+                  <td class="px-4 py-3 font-mono text-mono-sm text-on-primary-container tabular-nums">INC-2409</td>
+                  <td class="px-4 py-3">
+                    <div class="font-title text-title-sm text-on-surface">Inference p95 latency spike (840ms)</div>
+                    <div class="font-body text-body-sm text-on-surface-muted">Recommendation Service · Prometheus</div>
+                  </td>
+                  <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-critical-container text-on-critical-container font-label text-label-md">Critical</span></td>
+                  <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-md">Awaiting Approval</span></td>
+                  <td class="px-4 py-3 font-mono text-mono-sm text-secondary">Investigation</td>
+                  <td class="px-4 py-3 font-mono text-mono-sm text-on-surface-muted tabular-nums">10:30:14</td>
+                </tr>
+                <tr data-severity="High" data-status="Diagnosed" data-service="ML Inference Engine" class="hover:bg-neutral-hover cursor-pointer">
+                  <td class="px-4 py-3 font-mono text-mono-sm text-primary tabular-nums">INC-2408</td>
+                  <td class="px-4 py-3">
+                    <div class="font-title text-title-sm text-on-surface">Feature PSI drift &gt; 0.25 on user_affinity</div>
+                    <div class="font-body text-body-sm text-on-surface-muted">ML Inference Engine · MLflow Monitor</div>
+                  </td>
+                  <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-md">High</span></td>
+                  <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md">Diagnosed</span></td>
+                  <td class="px-4 py-3 font-mono text-mono-sm text-secondary">ML Diagnosis</td>
+                  <td class="px-4 py-3 font-mono text-mono-sm text-on-surface-muted tabular-nums">10:12:08</td>
+                </tr>
+                <tr data-severity="Medium" data-status="Investigating" data-service="LLM Chatbot" class="hover:bg-neutral-hover cursor-pointer">
+                  <td class="px-4 py-3 font-mono text-mono-sm text-primary tabular-nums">INC-2406</td>
+                  <td class="px-4 py-3">
+                    <div class="font-title text-title-sm text-on-surface">Anthropic timeout rate elevated (4.1%)</div>
+                    <div class="font-body text-body-sm text-on-surface-muted">LLM Chatbot · OpenTelemetry</div>
+                  </td>
+                  <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-md">Medium</span></td>
+                  <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-md">Investigating</span></td>
+                  <td class="px-4 py-3 font-mono text-mono-sm text-secondary">Monitoring</td>
+                  <td class="px-4 py-3 font-mono text-mono-sm text-on-surface-muted tabular-nums">09:58:22</td>
+                </tr>
+                <tr data-severity="Medium" data-status="Resolved" data-service="PostgreSQL" class="hover:bg-neutral-hover cursor-pointer">
+                  <td class="px-4 py-3 font-mono text-mono-sm text-primary tabular-nums">INC-2407</td>
+                  <td class="px-4 py-3">
+                    <div class="font-title text-title-sm text-on-surface">Connection pool exhaustion on replica-02</div>
+                    <div class="font-body text-body-sm text-on-surface-muted">PostgreSQL · Prometheus</div>
+                  </td>
+                  <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-md">Medium</span></td>
+                  <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md">Resolved</span></td>
+                  <td class="px-4 py-3 font-mono text-mono-sm text-secondary">Verification</td>
+                  <td class="px-4 py-3 font-mono text-mono-sm text-on-surface-muted tabular-nums">09:44:52</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+
+          <!-- Incident Detail & Timestamped Timeline Panel (1 col) -->
+          <aside aria-label="Selected Incident Details" class="bg-card border border-border rounded p-4 flex flex-col gap-4">
+            <header class="flex items-start justify-between gap-2 pb-3 border-b border-border">
+              <div>
+                <div class="font-mono text-mono-sm text-primary tabular-nums">INC-2409 · Critical</div>
+                <h2 class="font-title text-title-md text-on-surface">Latency Spike</h2>
+              </div>
+              <span id="detail-status-pill" class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-md">Awaiting Approval</span>
+            </header>
+
+            <div class="flex flex-col gap-1.5">
+              <div class="font-label text-label-md text-on-surface-muted">Autonomous Timeline</div>
+              <ol class="flex flex-col gap-2 font-mono text-mono-sm tabular-nums border-l border-border pl-3">
+                <li class="text-on-surface-muted"><span class="text-on-surface">10:30</span> — Anomaly detected (p95 840ms)</li>
+                <li class="text-on-surface-muted"><span class="text-on-surface">10:31</span> — Incident automatically created</li>
+                <li class="text-on-surface-muted"><span class="text-on-surface">10:32</span> — Monitoring agent collected evidence</li>
+                <li class="text-on-surface-muted"><span class="text-on-surface">10:33</span> — Investigation agent started analysis</li>
+                <li class="text-on-surface-muted"><span class="text-on-surface">10:34</span> — Root cause identified (batch size regression)</li>
+                <li class="text-on-surface-muted"><span class="text-on-surface">10:35</span> — Remediation plan generated</li>
+                <li class="text-warning"><span class="text-on-surface">10:36</span> — Safety policy validated (Approval Required)</li>
+              </ol>
+            </div>
+
+            <div class="p-3 rounded-sm bg-elevated border border-border flex flex-col gap-2">
+              <div class="font-label text-label-md text-on-surface">Proposed Remediation</div>
+              <p class="font-body text-body-sm text-on-surface-muted">Switch Recommendation Service to validated lightweight fallback model <span class="font-mono text-mono-sm text-on-surface">rec-v2.3-lite</span>. Rollback available.</p>
+              <div class="flex items-center gap-2 pt-1">
+                <button id="approve-btn" type="button" class="flex-1 px-3 py-1.5 rounded-sm bg-primary text-on-primary font-label text-label-lg hover:opacity-90">Approve (Demo)</button>
+                <button id="reject-btn" type="button" class="px-3 py-1.5 rounded-sm bg-critical-container text-on-critical-container border border-critical font-label text-label-lg hover:opacity-90">Reject</button>
+              </div>
+            </div>
+
+            <a href="investigation.html" class="w-full text-center px-3 py-2 rounded-sm bg-elevated border border-border font-label text-label-lg text-on-surface hover:border-primary">Open Full AI Investigation</a>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast-banner" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded bg-elevated border border-primary text-on-surface font-body text-body-sm"></div>
+
+  <script>
+    (function () {
+      const searchInput = document.getElementById('inc-search');
+      const sevSelect = document.getElementById('filter-severity');
+      const statusSelect = document.getElementById('filter-status');
+      const serviceSelect = document.getElementById('filter-service');
+      const rows = document.querySelectorAll('#incident-tbody tr');
+      function filterRows() {
+        const q = searchInput.value.toLowerCase();
+        const sev = sevSelect.value;
+        const st = statusSelect.value;
+        const svc = serviceSelect.value;
+        rows.forEach(function (row) {
+          const text = row.textContent.toLowerCase();
+          const matchQ = !q || text.includes(q);
+          const matchSev = sev === 'all' || row.getAttribute('data-severity') === sev;
+          const matchSt = st === 'all' || row.getAttribute('data-status') === st;
+          const matchSvc = svc === 'all' || row.getAttribute('data-service') === svc;
+          row.classList.toggle('hidden', !(matchQ && matchSev && matchSt && matchSvc));
+        });
+      }
+      [searchInput, sevSelect, statusSelect, serviceSelect].forEach(function (el) {
+        el.addEventListener('input', filterRows);
+        el.addEventListener('change', filterRows);
+      });
+
+      const toast = document.getElementById('toast-banner');
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.remove('hidden');
+        setTimeout(function () { toast.classList.add('hidden'); }, 3200);
+      }
+
+      const statusPill = document.getElementById('detail-status-pill');
+      document.getElementById('approve-btn').addEventListener('click', function () {
+        statusPill.textContent = 'Simulated Approved';
+        statusPill.className = 'px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md';
+        showToast('Demo Mode: Simulated approval recorded. No real infrastructure action executed.');
+      });
+      document.getElementById('reject-btn').addEventListener('click', function () {
+        statusPill.textContent = 'Rejected';
+        statusPill.className = 'px-2 py-0.5 rounded-full bg-critical-container text-on-critical-container font-label text-label-md';
+        showToast('Demo Mode: Remediation proposal rejected.');
+      });
+      // phase 2 blockers removed
+      });
+    })();
+  </script>
+
+
+
+    <script>
+    // Live AegisOps Real-Time Backend Status Indicator
+    window.addEventListener('DOMContentLoaded', () => {
+        const checkStatus = async () => {
+            try {
+                const res = await fetch('/health');
+                const data = await res.json();
+                const indicator = document.getElementById('live-status-pill');
+                if (indicator) {
+                    indicator.innerText = data.status === 'healthy' ? 'AUTONOMOUS ACTIVE' : 'SYSTEM DEGRADED';
+                }
+            } catch (e) {}
+        };
+        checkStatus();
+        setInterval(checkStatus, 5000);
+    });
+    </script>
+    
+</body></html>
