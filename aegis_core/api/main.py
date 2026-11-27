@@ -1,7 +1,7 @@
 """AegisOps Platform Application Entrypoint."""
 from fastapi import FastAPI
-from platform.core.config import settings
-from platform.core.schema import IncidentRecord, TargetDomain, IncidentSeverity, IncidentStatus
+from aegis_core.core.config import settings
+from aegis_core.core.schema import IncidentRecord, TargetDomain, IncidentSeverity, IncidentStatus
 
 app = FastAPI(
     title=settings.APP_NAME,

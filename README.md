@@ -22,7 +22,7 @@ AegisOps monitors software, machine learning services, and LLM endpoints, detect
 
 ```
 AegisOps/
-├── platform/                     # Core autonomous platform
+├── aegis_core/                     # Core autonomous platform
 │   ├── agents/                   # Multi-agent LangGraph orchestrators & workers
 │   │   ├── orchestrator.py       # Lifecycle workflow coordinator
 │   │   ├── monitoring_agent.py   # Telemetry & metric gatherer
