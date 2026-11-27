@@ -3,7 +3,7 @@ import os
 import json
 from contextlib import asynccontextmanager
 from typing import List
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, Depends
 from fastapi.responses import RedirectResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -16,6 +16,8 @@ from aegis_core.benchmarks.engine import BenchmarkExperimentEngine
 from aegis_core.audit.logger import AuditLogger
 from aegis_core.telemetry.tracing import tracer, global_span_store
 from aegis_core.db.models import init_db, SessionLocal, IncidentModel, AuditEventModel
+from aegis_core.auth.router import router as auth_router
+from aegis_core.auth.dependencies import require_auth, require_role
 from chaos.runner import ChaosScenarioRunner
 
 # Initialize Database Schema (module-level so TestClient also initializes DB)
@@ -74,6 +76,11 @@ app = FastAPI(
     description="Autonomous Closed-Loop Incident Remediation & Self-Healing ML Platform",
     lifespan=lifespan
 )
+
+# ── Auth Router (/auth/token, /auth/register, /auth/me, /auth/users) ──────────
+from aegis_core.auth.router import router as auth_router
+from aegis_core.auth.dependencies import require_auth, require_role
+app.include_router(auth_router)
 
 # Mount React static assets (JS, CSS)
 if os.path.exists(os.path.join(REACT_DIST_DIR, "assets")):

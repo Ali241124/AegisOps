@@ -27,6 +27,16 @@ class Settings(BaseSettings):
     REQUIRE_HUMAN_APPROVAL_HIGH_RISK: bool = True
     MAX_REMEDIATION_RETRIES: int = 2
 
+    # ── Authentication ────────────────────────────────────────────────────────
+    ENABLE_AUTH: bool = False          # Set True in production
+    JWT_SECRET: str = "aegisops-super-secret-change-in-production-32chars!"
+    JWT_ALGORITHM: str = "HS256"
+    JWT_EXPIRE_MINUTES: int = 60
+
+    # ── Jaeger Distributed Tracing ────────────────────────────────────────────
+    JAEGER_ENABLED: bool = False       # Set True when Jaeger sidecar is running
+    JAEGER_OTLP_ENDPOINT: str = "http://jaeger:4317"
+
     model_config = {"env_file": "configs/default.env", "extra": "ignore"}
 
 settings = Settings()
