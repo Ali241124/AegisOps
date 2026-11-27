@@ -1,15 +1,4 @@
-"""Supervisor Multi-Agent Incident Orchestrator with Semantic Memory and Pluggable LLM.
-Design Pattern: Hierarchical Multi-Agent Supervisor Pattern.
-
-Workflow:
-1. Orchestrator receives anomaly trigger.
-2. Memory Agent queries IncidentMemoryStore for similar historical incidents.
-3. Diagnostic Agent + LLM Client formulates root-cause hypothesis and natural explanation.
-4. Deterministic Safety Gatekeeper evaluates policies and risk tiers.
-5. Remediation Agent executes the approved action.
-6. Verification Agent verifies SLO restoration or triggers rollback.
-7. Incident Memory records the incident and resolution for future learning.
-"""
+"""Supervisor Multi-Agent Incident Orchestrator with Semantic Memory, LLM Client, and Security Audit Logging."""
 from typing import Dict, Any, Optional, Callable
 from aegis_core.core.schema import (
     IncidentRecord, IncidentStatus, TargetDomain, IncidentSeverity
@@ -19,6 +8,7 @@ from aegis_core.remediation.executor import RemediationExecutor
 from aegis_core.verification.engine import VerificationEngine
 from aegis_core.memory.store import IncidentMemoryStore
 from aegis_core.llm.client import LLMClient
+from aegis_core.audit.logger import AuditLogger
 from aegis_core.core.config import settings
 
 class IncidentSupervisorOrchestrator:
@@ -27,18 +17,20 @@ class IncidentSupervisorOrchestrator:
         execution_dispatcher: Optional[Callable] = None,
         verification_fetcher: Optional[Callable] = None,
         memory_store: Optional[IncidentMemoryStore] = None,
-        llm_client: Optional[LLMClient] = None
+        llm_client: Optional[LLMClient] = None,
+        audit_logger: Optional[AuditLogger] = None
     ):
         self.safety_engine = SafetyGuardrailEngine(allow_autonomous_remediation=True)
         self.remediation_executor = RemediationExecutor()
         self.verification_engine = VerificationEngine()
         self.memory_store = memory_store or IncidentMemoryStore()
         self.llm_client = llm_client or LLMClient()
+        self.audit_logger = audit_logger or AuditLogger()
         self.execution_dispatcher = execution_dispatcher
         self.verification_fetcher = verification_fetcher
 
     def process_incident(self, incident: IncidentRecord) -> IncidentRecord:
-        """Executes the closed-loop remediation lifecycle with semantic memory and safety gates."""
+        """Executes the closed-loop remediation lifecycle with full audit tracking."""
         # Step 1: Query Semantic Memory for Similar Historical Incidents
         incident.status = IncidentStatus.INVESTIGATING
         query_text = f"{incident.domain.value} {incident.title} {incident.description}"
@@ -84,6 +76,16 @@ class IncidentSupervisorOrchestrator:
             "explanation": explanation
         }
 
+        # Log safety evaluation event to audit ledger
+        self.audit_logger.log_event(
+            event_type="SAFETY_EVALUATION",
+            actor="Agent:SafetyGatekeeper",
+            action=proposed_action,
+            status="APPROVED" if is_approved else "BLOCKED",
+            details={"risk_level": risk_level.value, "explanation": explanation},
+            incident_id=incident.id
+        )
+
         if not is_approved:
             incident.status = IncidentStatus.PENDING_APPROVAL
             incident.description += f" [BLOCKED BY SAFETY GUARDRAIL: {explanation}]"
@@ -98,6 +100,16 @@ class IncidentSupervisorOrchestrator:
             
         incident.action_executed = proposed_action
         incident.evidence["remediation_result"] = exec_result
+
+        # Log remediation execution to audit ledger
+        self.audit_logger.log_event(
+            event_type="REMEDIATION_EXECUTION",
+            actor="Agent:RemediationWorker",
+            action=proposed_action,
+            status="SUCCESS" if exec_result.get("success") else "FAILED",
+            details=exec_result,
+            incident_id=incident.id
+        )
 
         if not exec_result.get("success"):
             incident.status = IncidentStatus.ESCALATED
@@ -118,6 +130,16 @@ class IncidentSupervisorOrchestrator:
         )
         incident.verification_passed = passed
         incident.evidence["post_verification"] = {"passed": passed, "message": v_msg, "metrics": post_metrics}
+
+        # Log verification outcome to audit ledger
+        self.audit_logger.log_event(
+            event_type="VERIFICATION_RECOVERY",
+            actor="Agent:VerificationWorker",
+            action=f"verify_{incident.domain.value.lower()}",
+            status="VERIFIED_HEALTHY" if passed else "ROLLBACK_TRIGGERED",
+            details={"message": v_msg, "passed": passed},
+            incident_id=incident.id
+        )
 
         if passed:
             incident.status = IncidentStatus.RESOLVED
@@ -141,7 +163,6 @@ class IncidentSupervisorOrchestrator:
         self, incident: IncidentRecord, similar_incidents: list[Dict[str, Any]]
     ) -> tuple[str, str, Dict[str, Any]]:
         """Worker delegation logic with memory-informed heuristic."""
-        # If memory has a successful historical precedent, reuse proven strategy
         if similar_incidents and similar_incidents[0].get("verification_passed"):
             best_past = similar_incidents[0]
             if best_past.get("action_executed"):

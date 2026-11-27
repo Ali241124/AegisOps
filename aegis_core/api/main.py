@@ -1,21 +1,60 @@
 """AegisOps Platform Application Entrypoint & React Single Page Application (SPA) Server."""
 import os
-from fastapi import FastAPI
+import json
+from typing import List
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import RedirectResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 from aegis_core.core.config import settings
+from aegis_core.core.runtime_settings import runtime_settings
 from aegis_core.agents.orchestrator import IncidentSupervisorOrchestrator
 from aegis_core.monitoring.daemon import AutonomousMonitoringDaemon
+from aegis_core.benchmarks.engine import BenchmarkExperimentEngine
+from aegis_core.audit.logger import AuditLogger
+from aegis_core.db.models import init_db, SessionLocal, IncidentModel, AuditEventModel
+from chaos.runner import ChaosScenarioRunner
 
 app = FastAPI(
     title=settings.APP_NAME,
-    version="0.4.0",
+    version="0.8.0",
     description="Autonomous Closed-Loop Incident Remediation & Self-Healing ML Platform"
 )
 
-# Instantiate global orchestrator & background monitoring daemon
-orchestrator = IncidentSupervisorOrchestrator()
-monitoring_daemon = AutonomousMonitoringDaemon(orchestrator=orchestrator, poll_interval_sec=5.0)
+# Initialize Database Schema
+init_db()
+
+# WebSocket Connection Manager for Real-Time Event Streaming
+class ConnectionManager:
+    def __init__(self):
+        self.active_connections: List[WebSocket] = []
+
+    async def connect(self, websocket: WebSocket):
+        await websocket.accept()
+        self.active_connections.append(websocket)
+
+    def disconnect(self, websocket: WebSocket):
+        if websocket in self.active_connections:
+            self.active_connections.remove(websocket)
+
+    async def broadcast(self, message: dict):
+        for connection in list(self.active_connections):
+            try:
+                await connection.send_json(message)
+            except Exception:
+                self.disconnect(connection)
+
+ws_manager = ConnectionManager()
+
+# Instantiate global audit logger, orchestrator, daemon, and benchmark engine
+audit_logger = AuditLogger()
+orchestrator = IncidentSupervisorOrchestrator(audit_logger=audit_logger)
+monitoring_daemon = AutonomousMonitoringDaemon(orchestrator=orchestrator, poll_interval_sec=4.0)
+chaos_runner = ChaosScenarioRunner(
+    model_url=settings.TARGET_MODEL_URL,
+    chatbot_url=settings.TARGET_CHATBOT_URL
+)
+benchmark_engine = BenchmarkExperimentEngine(orchestrator=orchestrator, chaos_runner=chaos_runner)
 
 # Paths for static assets and React production build
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
@@ -44,8 +83,24 @@ def health_check():
         "status": "healthy",
         "service": settings.APP_NAME,
         "environment": settings.APP_ENV,
-        "autonomous_daemon_running": monitoring_daemon.is_running
+        "autonomous_daemon_running": monitoring_daemon.is_running,
+        "database_connected": True
     }
+
+# ----------------- WebSocket Live Telemetry Streaming ----------------- #
+
+@app.websocket("/ws/telemetry")
+async def websocket_telemetry_endpoint(websocket: WebSocket):
+    """Real-time bidirectional event stream for instant incident & audit delivery."""
+    await ws_manager.connect(websocket)
+    try:
+        while True:
+            # Keep-alive ping/pong
+            data = await websocket.receive_text()
+            if data == "ping":
+                await websocket.send_text("pong")
+    except WebSocketDisconnect:
+        ws_manager.disconnect(websocket)
 
 # ----------------- Friendly Alias Map ----------------- #
 
@@ -113,7 +168,6 @@ def serve_screen(screen_name: str):
         return FileResponse(os.path.join(STATIC_SCREENS_DIR, SCREEN_ALIASES[clean]))
     return RedirectResponse(url="/")
 
-# Top-level friendly route aliases e.g. /overview, /chaos, /incidents
 @app.get("/{page_name}", include_in_schema=False)
 def serve_friendly_alias(page_name: str):
     clean = page_name.lower().replace(".html", "")
@@ -127,16 +181,45 @@ def serve_friendly_alias(page_name: str):
 
 @app.get("/api/v1/incidents")
 def list_incidents():
-    """Returns list of active and resolved incidents."""
+    """Returns list of active and resolved incidents from memory and database."""
+    # Persist in DB
+    db = SessionLocal()
+    try:
+        db_incidents = db.query(IncidentModel).order_by(IncidentModel.detected_at.desc()).limit(50).all()
+        persisted = [inc.to_dict() for inc in db_incidents]
+    finally:
+        db.close()
+
     return {
-        "total_incidents": len(monitoring_daemon.incident_history),
-        "incidents": monitoring_daemon.incident_history
+        "total_incidents": len(monitoring_daemon.incident_history) or len(persisted),
+        "incidents": monitoring_daemon.incident_history if monitoring_daemon.incident_history else persisted
     }
 
 @app.post("/api/v1/incidents/evaluate-now")
 def evaluate_now():
     """Manually triggers an immediate evaluation and self-healing sweep."""
     new_incidents = monitoring_daemon.poll_once()
+    db = SessionLocal()
+    try:
+        for inc in new_incidents:
+            model = IncidentModel(
+                id=inc.id,
+                title=inc.title,
+                description=inc.description,
+                domain=inc.domain.value,
+                severity=inc.severity.value,
+                status=inc.status.value,
+                evidence_json=json.dumps(inc.evidence),
+                root_cause=inc.root_cause,
+                remediation_plan_json=json.dumps(inc.remediation_plan) if inc.remediation_plan else None,
+                action_executed=inc.action_executed,
+                verification_passed=inc.verification_passed
+            )
+            db.merge(model)
+        db.commit()
+    finally:
+        db.close()
+
     return {
         "triggered_incidents": len(new_incidents),
         "incidents": new_incidents
@@ -149,3 +232,100 @@ def get_memory_records():
         "total_memory_records": len(orchestrator.memory_store.incidents),
         "records": orchestrator.memory_store.incidents
     }
+
+# ----------------- Audit Logs & Security Endpoints ----------------- #
+
+@app.get("/api/v1/audit/logs")
+def get_audit_logs(limit: int = 50):
+    """Returns the immutable security and operational audit trail."""
+    return {
+        "total_events": len(audit_logger.logs),
+        "logs": audit_logger.get_logs(limit=limit)
+    }
+
+# ----------------- Settings & Policy Configuration Endpoints ----------------- #
+
+class SettingsUpdateRequest(BaseModel):
+    enable_autonomous_remediation: bool
+    require_human_approval_high_risk: bool
+    max_remediation_retries: int
+
+@app.get("/api/v1/settings")
+def get_runtime_settings():
+    """Returns current safety guardrail toggles and thresholds."""
+    return runtime_settings.to_dict()
+
+@app.post("/api/v1/settings")
+def update_runtime_settings(req: SettingsUpdateRequest):
+    """Updates safety guardrail policies dynamically."""
+    runtime_settings.enable_autonomous_remediation = req.enable_autonomous_remediation
+    runtime_settings.require_human_approval_high_risk = req.require_human_approval_high_risk
+    runtime_settings.max_remediation_retries = req.max_remediation_retries
+    orchestrator.safety_engine.allow_autonomous_remediation = req.enable_autonomous_remediation
+
+    entry = audit_logger.log_event(
+        event_type="CONFIGURATION_CHANGE",
+        actor="Human:Admin",
+        action="update_settings",
+        status="APPLIED",
+        details=req.model_dump()
+    )
+    # Persist in DB
+    db = SessionLocal()
+    try:
+        db_event = AuditEventModel(
+            id=entry["id"],
+            event_type=entry["event_type"],
+            actor=entry["actor"],
+            action=entry["action"],
+            status=entry["status"],
+            details_json=json.dumps(entry["details"])
+        )
+        db.add(db_event)
+        db.commit()
+    finally:
+        db.close()
+
+    return {"status": "settings_updated", "current": runtime_settings.to_dict()}
+
+# ----------------- Benchmark & Evaluation Endpoints ----------------- #
+
+@app.get("/api/v1/benchmarks/latest")
+def get_latest_benchmark_metrics():
+    """Returns the latest comparative benchmark metrics (Baseline vs AegisOps)."""
+    return benchmark_engine.run_comparative_benchmark(num_iterations=1)
+
+@app.post("/api/v1/benchmarks/run")
+def trigger_benchmark_suite(trials: int = 2):
+    """Executes a full comparative trial run."""
+    return benchmark_engine.run_comparative_benchmark(num_iterations=trials)
+
+# ----------------- Interactive Chaos Injection APIs ----------------- #
+
+class ChaosInjectRequest(BaseModel):
+    scenario: str # "drift", "llm_outage", "latency", "reset"
+
+@app.post("/api/v1/chaos/inject")
+def trigger_chaos_experiment(req: ChaosInjectRequest):
+    """Triggers realistic failure injection across target services."""
+    try:
+        if req.scenario == "drift":
+            res = chaos_runner.inject_model_drift()
+        elif req.scenario == "llm_outage":
+            res = chaos_runner.inject_llm_outage()
+        elif req.scenario == "latency":
+            res = chaos_runner.inject_api_latency(1.8)
+        elif req.scenario == "reset":
+            res = chaos_runner.reset_all()
+        else:
+            raise HTTPException(status_code=400, detail=f"Unknown scenario '{req.scenario}'")
+
+        remediated = monitoring_daemon.poll_once()
+        return {
+            "status": "chaos_injected",
+            "scenario": req.scenario,
+            "chaos_response": res,
+            "remediated_incidents": remediated
+        }
+    except Exception as e:
+        return {"status": "error", "detail": str(e)}

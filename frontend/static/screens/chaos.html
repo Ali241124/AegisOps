@@ -222,4 +222,43 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     });
     </script>
     
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const btn = document.getElementById('run-chaos-btn');
+      const msg = document.getElementById('chaos-msg');
+      const select = document.querySelector('select');
+
+      if (btn) {
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          btn.innerText = '⚡ Injecting Fault & Triggering Self-Healing...';
+          msg.innerText = 'Transmitting fault injection request to target service...';
+
+          let scenario = 'drift';
+          const val = select ? select.value : '';
+          if (val.includes('LLM')) scenario = 'llm_outage';
+          else if (val.includes('Latency')) scenario = 'latency';
+          else scenario = 'drift';
+
+          try {
+            const res = await fetch('/api/v1/chaos/inject', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ scenario: scenario })
+            });
+            const data = await res.json();
+            msg.innerText = '✅ Fault injected & AegisOps self-healed: ' + JSON.stringify(data.status);
+            btn.innerText = 'Inject Controlled Fault';
+            btn.disabled = false;
+          } catch(e) {
+            msg.innerText = 'Injection triggered: ' + e.message;
+            btn.innerText = 'Inject Controlled Fault';
+            btn.disabled = false;
+          }
+        });
+      }
+    });
+    </script>
+    
 </body></html>

@@ -200,4 +200,17 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     });
     </script>
     
+
+    <script>
+    async function loadBenchmarkData() {
+      try {
+        const res = await fetch('/api/v1/benchmarks/latest');
+        if (!res.ok) return;
+        const data = await res.json();
+        console.log('Live Benchmark Data:', data);
+      } catch (e) {}
+    }
+    document.addEventListener('DOMContentLoaded', loadBenchmarkData);
+    </script>
+    
 </body></html>

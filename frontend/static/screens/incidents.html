@@ -467,4 +467,24 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     });
     </script>
     
+
+    <script>
+    // Live Incident Synchronization
+    async function syncIncidents() {
+      try {
+        const res = await fetch('/api/v1/incidents');
+        if (!res.ok) return;
+        const data = await res.json();
+        const badge = document.querySelector('.bg-critical-container');
+        if (badge && data.total_incidents !== undefined) {
+          badge.innerText = data.total_incidents;
+        }
+      } catch(e) {}
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      syncIncidents();
+      setInterval(syncIncidents, 4000);
+    });
+    </script>
+    
 </body></html>

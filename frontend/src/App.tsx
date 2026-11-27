@@ -1,107 +1,285 @@
-import React, { useState, useEffect } from 'react';
-import screensData from './data/screensData.json';
+import React, { useState, useEffect, useRef } from 'react';
+import screensContent from './data/screensContent.json';
 
-interface ScreenInfo {
+interface ScreenData {
   title: string;
   icon: string;
-  filename: string;
-  html: string;
+  content: string;
+  scripts: string[];
 }
 
-const SCREENS = screensData as Record<string, ScreenInfo>;
+const SCREENS = screensContent as Record<string, ScreenData>;
 
-// Normalize route names from filenames or hashes
-const normalizeKey = (raw: string): string => {
-  const clean = raw.replace('#/', '').replace('#', '').replace('.html', '').trim().toLowerCase();
-  const map: Record<string, string> = {
-    overview: 'overview',
-    infrastructure: 'infrastructure',
-    incidents: 'incidents',
-    investigation: 'investigation',
-    orchestration: 'orchestration',
-    remediation: 'remediation',
-    ml_monitoring: 'ml_monitoring',
-    'ml-monitoring': 'ml_monitoring',
-    llm_observability: 'llm_observability',
-    'llm-observability': 'llm_observability',
-    pipeline: 'pipeline',
-    'data-pipeline': 'pipeline',
-    chaos: 'chaos',
-    memory: 'memory',
-    experiments: 'experiments',
-    audit_security: 'audit_security',
-    'audit-security': 'audit_security',
-    audit: 'audit_security',
-    integrations: 'integrations',
-    settings: 'settings',
-  };
-  return map[clean] || (SCREENS[clean] ? clean : 'overview');
-};
+const NAV_ITEMS = [
+  { key: 'overview',          label: 'Operations Overview',       icon: 'dashboard' },
+  { key: 'infrastructure',    label: 'Infrastructure Monitoring', icon: 'lan' },
+  { key: 'incidents',         label: 'Incident Management',       icon: 'warning',      badge: 3 },
+  { key: 'investigation',     label: 'AI Investigation',          icon: 'manage_search' },
+  { key: 'orchestration',     label: 'Multi-Agent Orchestration', icon: 'account_tree' },
+  { key: 'remediation',       label: 'Autonomous Remediation',    icon: 'build' },
+  { key: 'ml_monitoring',     label: 'ML Model Monitoring',       icon: 'model_training' },
+  { key: 'llm_observability', label: 'LLM Observability',         icon: 'psychology' },
+  { key: 'pipeline',          label: 'Data Pipeline Monitoring',  icon: 'schema' },
+  { key: 'chaos',             label: 'Chaos Engineering',         icon: 'bolt' },
+  { key: 'memory',            label: 'Incident Intelligence & Mem.', icon: 'memory' },
+  { key: 'experiments',       label: 'Experiments & Evaluation',  icon: 'science' },
+  { key: 'audit_security',    label: 'Audit Logs & Security',     icon: 'security' },
+  { key: 'integrations',      label: 'Integrations Center',       icon: 'hub' },
+  { key: 'settings',          label: 'Settings & Configuration',  icon: 'settings' },
+];
+
+/** Re-run inline scripts whenever screen content changes */
+function useRunScripts(contentRef: React.RefObject<HTMLDivElement | null>, scripts: string[], key: string) {
+  useEffect(() => {
+    if (!contentRef.current) return;
+    scripts.forEach((code) => {
+      try {
+        const fn = new Function(code); // eslint-disable-line no-new-func
+        fn();
+      } catch {
+        // script may rely on DOM not ready yet - retry once
+        setTimeout(() => {
+          try { new Function(code)(); } catch {} // eslint-disable-line no-new-func
+        }, 100);
+      }
+    });
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+}
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<string>(() => {
-    return normalizeKey(window.location.hash);
+  const [activeKey, setActiveKey] = useState<string>(() => {
+    const hash = window.location.hash.replace('#/', '').replace('#', '');
+    return SCREENS[hash] ? hash : 'overview';
   });
 
+  const contentRef = useRef<HTMLDivElement>(null);
+  const screen = SCREENS[activeKey] || SCREENS['overview'];
+
+  useRunScripts(contentRef, screen.scripts, activeKey);
+
+  // Sync hash <-> state
   useEffect(() => {
-    const onHashChange = () => {
-      const key = normalizeKey(window.location.hash);
-      setActiveTab(key);
-    };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+    window.location.hash = `#/${activeKey}`;
+  }, [activeKey]);
 
-  // Listen for navigation messages from within the active screen iframe
   useEffect(() => {
-    const handleMessage = (event: MessageEvent) => {
-      if (event.data && typeof event.data === 'object' && event.data.type === 'NAVIGATE') {
-        const target = normalizeKey(event.data.target);
-        if (SCREENS[target]) {
-          setActiveTab(target);
-          window.location.hash = `#/${target}`;
-        }
-      }
+    const onHash = () => {
+      const h = window.location.hash.replace('#/', '').replace('#', '');
+      if (SCREENS[h] && h !== activeKey) setActiveKey(h);
     };
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
-  }, []);
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, [activeKey]);
 
-  const currentScreen = SCREENS[activeTab] || SCREENS['overview'];
-
-  // Inject a postMessage interceptor so clicking sidebar links inside the iframe switches the React state immediately
-  const processedHtml = currentScreen.html.replace(
-    '</body>',
-    `
-    <script>
-    (function() {
-      document.addEventListener('click', function(e) {
-        var target = e.target.closest('a');
-        if (!target) return;
-        var href = target.getAttribute('href');
-        if (!href || href.startsWith('http') || href.startsWith('//') || href === '#') return;
-        
+  // Intercept clicks on <a> tags inside screen content
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!el) return;
+    const handleClick = (e: MouseEvent) => {
+      const anchor = (e.target as Element).closest('a');
+      if (!anchor) return;
+      const href = anchor.getAttribute('href');
+      if (!href || href.startsWith('http') || href.startsWith('//') || href === '#') return;
+      // Map href to screen key
+      const raw = href.replace('.html', '').replace('../', '').replace('#/', '').replace('#', '').trim().toLowerCase();
+      const aliasMap: Record<string, string> = {
+        'ml-monitoring': 'ml_monitoring',
+        'llm-observability': 'llm_observability',
+        'data-pipeline': 'pipeline',
+        'audit-security': 'audit_security',
+        'audit': 'audit_security',
+      };
+      const key = aliasMap[raw] || (SCREENS[raw] ? raw : '');
+      if (key) {
         e.preventDefault();
         e.stopPropagation();
-        var page = href.replace('.html', '').replace('../', '').replace('#', '').trim();
-        window.parent.postMessage({ type: 'NAVIGATE', target: page }, '*');
-      }, true);
-    })();
-    </script>
-    </body>
-    `
-  );
+        setActiveKey(key);
+      }
+    };
+    el.addEventListener('click', handleClick, true);
+    return () => el.removeEventListener('click', handleClick, true);
+  }, [activeKey]);
 
   return (
-    <div className="w-screen h-screen overflow-hidden bg-surface m-0 p-0 flex flex-col">
-      <iframe
-        key={activeTab}
-        title={currentScreen.title}
-        srcDoc={processedHtml}
-        className="w-full h-full flex-1 border-none m-0 p-0 block"
-        style={{ width: '100vw', height: '100vh', border: 'none', display: 'block' }}
-        sandbox="allow-scripts allow-same-origin allow-forms"
-      />
+    <div
+      className="flex h-screen w-screen overflow-hidden"
+      style={{ background: '#090D14', fontFamily: '"Inter", sans-serif' }}
+    >
+      {/* ── Sidebar ── */}
+      <aside
+        style={{
+          width: '224px',
+          minWidth: '224px',
+          background: '#0C111B',
+          borderRight: '1px solid #263244',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+        }}
+      >
+        {/* Logo */}
+        <div
+          style={{
+            padding: '16px 16px 12px',
+            borderBottom: '1px solid #1E293B',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+          }}
+        >
+          <div
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 8,
+              background: 'linear-gradient(135deg,#3B82F6,#06B6D4)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: 18, color: '#090D14', fontVariationSettings: "'FILL' 1" }}>
+              shield
+            </span>
+          </div>
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#F1F5F9', letterSpacing: '-0.2px' }}>AegisOps</div>
+            <div style={{ fontSize: 11, color: '#94A3B8', fontWeight: 400 }}>Autonomous AIOps</div>
+          </div>
+        </div>
+
+        {/* Environment pill */}
+        <div style={{ padding: '10px 12px 8px' }}>
+          <div
+            style={{
+              background: '#111827',
+              border: '1px solid #263244',
+              borderRadius: 6,
+              padding: '6px 10px',
+              fontSize: 11,
+              color: '#94A3B8',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <span
+              className="material-symbols-outlined"
+              style={{ fontSize: 14, color: '#10B981', fontVariationSettings: "'FILL' 1" }}
+            >
+              circle
+            </span>
+            prod-ai-core-us-east
+          </div>
+        </div>
+
+        {/* Nav items */}
+        <nav style={{ flex: 1, overflowY: 'auto', padding: '4px 8px' }}>
+          {NAV_ITEMS.map((item) => {
+            const isActive = activeKey === item.key;
+            return (
+              <button
+                key={item.key}
+                onClick={() => setActiveKey(item.key)}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '7px 10px',
+                  borderRadius: 6,
+                  border: 'none',
+                  cursor: 'pointer',
+                  background: isActive ? '#1E3A5F' : 'transparent',
+                  color: isActive ? '#93C5FD' : '#94A3B8',
+                  fontSize: 13,
+                  fontWeight: isActive ? 600 : 400,
+                  textAlign: 'left',
+                  marginBottom: 1,
+                  transition: 'background 120ms ease-out, color 120ms ease-out',
+                }}
+                onMouseEnter={(e) => {
+                  if (!isActive) {
+                    (e.currentTarget as HTMLElement).style.background = '#1E293B';
+                    (e.currentTarget as HTMLElement).style.color = '#F1F5F9';
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (!isActive) {
+                    (e.currentTarget as HTMLElement).style.background = 'transparent';
+                    (e.currentTarget as HTMLElement).style.color = '#94A3B8';
+                  }
+                }}
+              >
+                <span
+                  className="material-symbols-outlined"
+                  style={{
+                    fontSize: 18,
+                    flexShrink: 0,
+                    fontVariationSettings: isActive ? "'FILL' 1" : "'FILL' 0",
+                    color: isActive ? '#3B82F6' : '#64748B',
+                  }}
+                >
+                  {item.icon}
+                </span>
+                <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {item.label}
+                </span>
+                {item.badge && (
+                  <span
+                    style={{
+                      background: '#EF4444',
+                      color: '#fff',
+                      fontSize: 10,
+                      fontWeight: 700,
+                      padding: '1px 5px',
+                      borderRadius: 999,
+                      lineHeight: '14px',
+                    }}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Status footer */}
+        <div
+          style={{
+            padding: '10px 12px',
+            borderTop: '1px solid #1E293B',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            fontSize: 11,
+            color: '#10B981',
+            fontWeight: 600,
+            letterSpacing: '0.4px',
+          }}
+        >
+          <span
+            className="material-symbols-outlined"
+            style={{ fontSize: 10, fontVariationSettings: "'FILL' 1" }}
+          >
+            circle
+          </span>
+          AUTONOMOUS ACTIVE &nbsp;
+          <span style={{ color: '#475569', fontWeight: 400 }}>v0.3.5</span>
+        </div>
+      </aside>
+
+      {/* ── Main content area ── */}
+      <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+        <div
+          ref={contentRef}
+          key={activeKey}
+          className="aegis-screen-content"
+          style={{ flex: 1, overflow: 'auto', height: '100%' }}
+          dangerouslySetInnerHTML={{ __html: screen.content }}
+        />
+      </div>
     </div>
   );
 };
