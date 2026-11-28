@@ -1,30 +1,31 @@
-/* Industrial Minimalism + Selective Spatial UI & Liquid Glass for AegisOps */
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600;700&display=swap');
+/* AegisOps: Professional Light Theme + Liquid Glass + Spatial UI + Glassmorphism + Bento Grid */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 :root {
-  --bg-foundation: #0B0F14;
-  --bg-sidebar: #101720;
-  --bg-surface: #151D27;
-  --bg-elevated: #1B2633;
-  --border-subtle: #202D3D;
-  --border-strong: #2D3D52;
-  --accent-cyan: #22C5E5;
-  --accent-blue: #3B82F6;
-  --status-success: #22C55E;
-  --status-warning: #F59E0B;
-  --status-critical: #EF4444;
-  --text-primary: #E5EAF0;
-  --text-secondary: #94A3B8;
-  --text-muted: #64748B;
+  /* Crisp Light / White foundation */
+  --bg-foundation: #F8FAFC;
+  --bg-sidebar: rgba(255, 255, 255, 0.85);
+  --bg-surface: rgba(255, 255, 255, 0.75);
+  --bg-elevated: #FFFFFF;
+  --border-subtle: rgba(226, 232, 240, 0.8);
+  --border-strong: rgba(203, 213, 225, 0.9);
+  --accent-cyan: #0284C7;
+  --accent-blue: #2563EB;
+  --status-success: #16A34A;
+  --status-warning: #D97706;
+  --status-critical: #DC2626;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #94A3B8;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'IBM Plex Mono', 'JetBrains Mono', monospace;
 
-  /* Liquid Glass tokens */
-  --liquid-glass-bg: rgba(21, 29, 39, 0.65);
-  --liquid-glass-border: rgba(255, 255, 255, 0.08);
-  --liquid-glass-shimmer: linear-gradient(135deg, rgba(34, 197, 229, 0.25) 0%, rgba(59, 130, 246, 0.08) 50%, rgba(34, 197, 229, 0.18) 100%);
-  --spatial-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.6), 0 0 1px 1px rgba(255, 255, 255, 0.05);
-  --spatial-shadow-lift: 0 24px 48px -8px rgba(0, 0, 0, 0.75), 0 0 2px 1px rgba(34, 197, 229, 0.25);
+  /* Liquid Glass + Glassmorphism Light Tokens */
+  --liquid-glass-bg: rgba(255, 255, 255, 0.72);
+  --liquid-glass-border: rgba(255, 255, 255, 0.9);
+  --liquid-glass-inner-shadow: inset 0 1px 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 1px 0 rgba(0, 0, 0, 0.03);
+  --spatial-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.05), 0 8px 10px -6px rgba(15, 23, 42, 0.03), 0 0 0 1px rgba(226, 232, 240, 0.6);
+  --spatial-shadow-lift: 0 20px 35px -8px rgba(15, 23, 42, 0.1), 0 10px 15px -5px rgba(2, 132, 199, 0.08), 0 0 0 1px rgba(2, 132, 199, 0.3);
 }
 
 body {
@@ -32,8 +33,9 @@ body {
   padding: 0;
   background-color: var(--bg-foundation) !important;
   background-image: 
-    radial-gradient(ellipse 60% 40% at 15% 0%, rgba(34, 197, 229, 0.04) 0%, transparent 70%),
-    radial-gradient(ellipse 50% 30% at 85% 90%, rgba(59, 130, 246, 0.03) 0%, transparent 60%) !important;
+    radial-gradient(ellipse 70% 50% at 10% 5%, rgba(14, 165, 233, 0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 40% at 85% 15%, rgba(99, 102, 241, 0.06) 0%, transparent 50%),
+    radial-gradient(ellipse 50% 50% at 50% 90%, rgba(20, 184, 166, 0.05) 0%, transparent 60%) !important;
   color: var(--text-primary) !important;
   font-family: var(--font-sans) !important;
   -webkit-font-smoothing: antialiased;
@@ -41,20 +43,20 @@ body {
   overflow: hidden;
 }
 
-/* Custom Scrollbars for High-Density Technical Dashboards */
+/* Custom Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0B0F14;
+  background: #F1F5F9;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1F2A38;
+  background: #CBD5E1;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #2D3D52;
+  background: #94A3B8;
 }
 
 /* Technical typography overrides */
@@ -67,20 +69,73 @@ kbd,
 }
 
 /* ========================================================
-   LIQUID GLASS & SPATIAL UI UTILITIES
+   RESTRAINED, PURPOSEFUL ENTERPRISE ANIMATIONS
    ======================================================== */
 
-/* Liquid Glass Panel: Translucent, frosted backdrop, refractive subtle border */
+/* 1. Page / View Entrance Fade & Soft Slide */
+@keyframes viewFadeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.view-enter {
+  animation: viewFadeIn 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* 2. Autonomous Operational Radar Pulse (for live supervisor heartbeat) */
+@keyframes gentlePulse {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.45);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 6px rgba(22, 163, 74, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0);
+  }
+}
+
+.live-pulse-badge {
+  animation: gentlePulse 2.8s infinite cubic-bezier(0.4, 0, 0.6, 1);
+}
+
+/* 3. Subtle Log / Event update shimmer */
+@keyframes logFlash {
+  0% {
+    background-color: rgba(2, 132, 199, 0.12);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.event-flash {
+  animation: logFlash 800ms ease-out forwards;
+}
+
+/* ========================================================
+   LIQUID GLASS & GLASSMORPHISM (LIGHT MODE)
+   ======================================================== */
+
 .liquid-glass {
   background: var(--liquid-glass-bg) !important;
-  backdrop-filter: blur(20px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
   border: 1px solid var(--liquid-glass-border) !important;
-  box-shadow: var(--spatial-shadow) !important;
+  box-shadow: var(--spatial-shadow), var(--liquid-glass-inner-shadow) !important;
   position: relative;
 }
 
-/* Iridescent chromatic border highlight */
+/* Refractive Iridescent Border Shimmer */
 .liquid-glass-iridescent {
   position: relative;
 }
@@ -90,37 +145,39 @@ kbd,
   inset: -1px;
   border-radius: inherit;
   padding: 1px;
-  background: linear-gradient(135deg, rgba(34, 197, 229, 0.35) 0%, rgba(168, 85, 247, 0.12) 50%, rgba(59, 130, 246, 0.3) 100%);
+  background: linear-gradient(135deg, rgba(2, 132, 199, 0.3) 0%, rgba(168, 85, 247, 0.2) 50%, rgba(14, 165, 233, 0.3) 100%);
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
 }
 
-/* Spatial Depth & Perspective Hover Lift */
+/* ========================================================
+   SPATIAL UI DEPTH & PERSPECTIVE
+   ======================================================== */
+
 .spatial-card {
-  perspective: 1000px;
+  perspective: 1200px;
   transform: translateZ(0);
-  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms ease;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1), border-color 220ms ease;
   will-change: transform, box-shadow;
 }
 
 .spatial-card:hover {
-  transform: translateY(-2px) translateZ(10px);
-  box-shadow: var(--spatial-shadow-lift) !important;
-  border-color: rgba(34, 197, 229, 0.35) !important;
+  transform: translateY(-3px) translateZ(12px);
+  box-shadow: var(--spatial-shadow-lift), var(--liquid-glass-inner-shadow) !important;
+  border-color: rgba(2, 132, 199, 0.4) !important;
 }
 
-/* Spatial UI Navigation items */
 .spatial-nav-item {
   transform: translateZ(0);
-  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background 120ms ease, color 120ms ease;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), background 120ms ease, color 120ms ease;
 }
 .spatial-nav-item:hover {
-  transform: translateX(2px);
+  transform: translateX(3px);
 }
 
-/* Topbar Shimmer line */
+/* Topbar Shimmer line with Liquid Light */
 .liquid-shimmer-border {
   position: relative;
 }
@@ -131,48 +188,34 @@ kbd,
   left: 0;
   right: 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent 0%, rgba(34, 197, 229, 0.4) 30%, rgba(59, 130, 246, 0.3) 70%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(2, 132, 199, 0.35) 30%, rgba(99, 102, 241, 0.25) 70%, transparent 100%);
   pointer-events: none;
 }
 
-/* Fluid Glass Button with Spatial Reflection */
+/* Fluid Glass Button with Light Refraction */
 .liquid-button {
-  background: rgba(21, 29, 39, 0.7) !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: rgba(255, 255, 255, 0.8) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.9) !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04), inset 0 1px 1px #FFFFFF !important;
   transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 .liquid-button:hover {
-  background: rgba(34, 197, 229, 0.15) !important;
-  border-color: rgba(34, 197, 229, 0.45) !important;
-  transform: translateY(-1px) scale(1.01);
-  box-shadow: 0 4px 16px rgba(34, 197, 229, 0.15) !important;
+  background: rgba(2, 132, 199, 0.08) !important;
+  border-color: rgba(2, 132, 199, 0.45) !important;
+  color: #0284C7 !important;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.12), inset 0 1px 1px #FFFFFF !important;
 }
 
-/* Industrial Component Styling */
+/* Static HTML Screen overrides so loaded screens look harmonious in light theme */
 .aegis-screen-content {
-  background: #0B0F14 !important;
-  color: #E5EAF0 !important;
+  background: transparent !important;
+  color: #0F172A !important;
 }
 
-/* Restrained, flat surfaces */
-.bg-surface,
-.bg-card,
-[class*="bg-card"],
-[class*="bg-elevated"] {
-  background-color: var(--bg-surface) !important;
-  border-color: var(--border-subtle) !important;
-}
-
-/* Crisp table borders */
-table,
-th,
-td {
-  border-color: #202D3D !important;
-}
-
-/* Focus and Primary Action States */
+/* Ensure contrast for nested elements */
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
@@ -181,24 +224,11 @@ select:focus-visible {
   outline-offset: 1px !important;
 }
 
-/* Restrained Cyan Accent for Primary Controls */
-.bg-primary,
-.bg-primary-container {
-  background-color: rgba(34, 197, 229, 0.12) !important;
-  border-color: rgba(34, 197, 229, 0.4) !important;
-  color: #22C5E5 !important;
-}
-
-/* Status colors rigor */
-.text-success,
-.bg-success-container {
-  color: #22C55E !important;
-}
-.text-warning,
-.bg-warning-container {
-  color: #F59E0B !important;
-}
-.text-critical,
-.bg-critical-container {
-  color: #EF4444 !important;
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

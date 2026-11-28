@@ -7,6 +7,7 @@ from aegis_core.safety.guardrails import SafetyGuardrailEngine
 from aegis_core.remediation.executor import RemediationExecutor
 from aegis_core.remediation.runbook_generator import RunbookPlaybookGenerator
 from aegis_core.verification.engine import VerificationEngine
+from aegis_core.verification.cross_model_verifier import CrossModelFleetVerifier
 from aegis_core.telemetry.tracing import tracer
 from aegis_core.memory.store import IncidentMemoryStore
 from aegis_core.llm.client import LLMClient
@@ -28,6 +29,7 @@ class IncidentSupervisorOrchestrator:
         self.remediation_executor = RemediationExecutor()
         self.runbook_generator = RunbookPlaybookGenerator()
         self.verification_engine = VerificationEngine()
+        self.cross_model_verifier = CrossModelFleetVerifier()
         self.memory_store = memory_store or IncidentMemoryStore()
         self.llm_client = llm_client or LLMClient()
         self.audit_logger = audit_logger or AuditLogger()
@@ -184,13 +186,22 @@ class IncidentSupervisorOrchestrator:
         incident.verification_passed = passed
         incident.evidence["post_verification"] = {"passed": passed, "message": v_msg, "metrics": post_metrics}
 
+        # Step 5.5: Cross-Model Fleet Sanity & Regression Probes
+        cross_fleet = self.cross_model_verifier.verify_fleet_health(source_incident_id=incident.id)
+        incident.evidence["cross_model_verification"] = cross_fleet
+
         # Log verification outcome to audit ledger
         self.audit_logger.log_event(
             event_type="VERIFICATION_RECOVERY",
             actor="Agent:VerificationWorker",
             action=f"verify_{incident.domain.value.lower()}",
-            status="VERIFIED_HEALTHY" if passed else "ROLLBACK_TRIGGERED",
-            details={"message": v_msg, "passed": passed},
+            status="VERIFIED_HEALTHY" if passed and cross_fleet.get("overall_healthy") else "ROLLBACK_TRIGGERED",
+            details={
+                "message": v_msg,
+                "passed": passed,
+                "cross_model_passed": cross_fleet.get("overall_healthy"),
+                "fleet_summary": f"{cross_fleet.get('services_passed')}/{cross_fleet.get('total_services_tested')} passed"
+            },
             incident_id=incident.id
         )
 

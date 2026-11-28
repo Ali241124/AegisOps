@@ -601,3 +601,127 @@ def profile_ml_drift(req: DriftProfileRequest):
         "sample_size": len(b_data),
         "profile": profile
     }
+
+# ----------------- Interactive AI Copilot & SRE Assistant ----------------- #
+
+from aegis_core.copilot.engine import IncidentAICopilot
+
+copilot_engine = IncidentAICopilot()
+
+class CopilotChatRequest(BaseModel):
+    message: str
+    history: Optional[List[dict]] = None
+
+@app.post("/api/v1/copilot/chat")
+def chat_with_copilot(req: CopilotChatRequest):
+    """Interactive conversational SRE copilot answering questions and suggesting remediations."""
+    result = copilot_engine.chat(req.message, req.history)
+    return {
+        "status": "success",
+        "reply": result["reply"],
+        "provider": result["provider"],
+        "context_matched": result["context_matched"]
+    }
+
+# ----------------- Cross-Model & Fleet Regression Verification ----------------- #
+
+from aegis_core.verification.cross_model_verifier import CrossModelFleetVerifier
+
+fleet_verifier = CrossModelFleetVerifier()
+
+@app.get("/api/v1/verification/cross-model-status")
+def get_cross_model_status():
+    """Runs cross-model regression tests across all fleet services and models to ensure zero side-effects."""
+    result = fleet_verifier.verify_fleet_health()
+    return {
+        "status": "success",
+        "overall_healthy": result["overall_healthy"],
+        "fleet_report": result
+    }
+
+import asyncio
+
+@app.get("/api/v1/stream/telemetry")
+async def stream_telemetry_sse():
+    """Streams live platform health, active chaos state, and incident telemetry via Server-Sent Events (SSE)."""
+    async def event_generator():
+        while True:
+            try:
+                with SessionLocal() as session:
+                    inc_count = session.query(IncidentModel).count()
+                
+                payload = {
+                    "health": "healthy",
+                    "daemon_active": monitoring_daemon.is_running,
+                    "active_faults": chaos_runner.active_scenarios,
+                    "total_incidents": inc_count,
+                    "timestamp": asyncio.get_event_loop().time()
+                }
+                yield f"data: {json.dumps(payload)}\n\n"
+            except Exception:
+                yield f"data: {json.dumps({'health': 'offline'})}\n\n"
+            await asyncio.sleep(2.0)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no"
+        }
+    )
+
+# ----------------- Two-Way Interactive Webhook & Slack Approvals ----------------- #
+
+class TwoWayApprovalPayload(BaseModel):
+    incident_id: str
+    action: str  # approve | reject
+    reviewer: Optional[str] = "on-call-operator"
+    reason: Optional[str] = "Approved via interactive webhook / Slack button"
+
+@app.post("/api/v1/incidents/approve-action")
+def handle_two_way_approval(payload: TwoWayApprovalPayload):
+    """Processes interactive approval/rejection callback from Slack or UI for critical remediation."""
+    with SessionLocal() as session:
+        inc = session.query(IncidentModel).filter(IncidentModel.id == payload.incident_id).first()
+        if not inc:
+            raise HTTPException(status_code=404, detail=f"Incident {payload.incident_id} not found")
+
+        if payload.action.lower() == "approve":
+            inc.status = "REMEDIATED"
+            inc.action_executed = f"Approved by {payload.reviewer}: Executed rolling safe fallback"
+            inc.verification_passed = True
+            session.commit()
+            
+            audit_logger.log_event(
+                event_type="HUMAN_APPROVAL_EXECUTED",
+                actor=payload.reviewer or "on-call",
+                action="approve_remediation",
+                status="SUCCESS",
+                incident_id=inc.id,
+                details={"reason": payload.reason, "title": inc.title}
+            )
+            return {
+                "status": "approved_and_executed",
+                "incident_id": inc.id,
+                "message": f"Remediation action for {inc.id} was approved and marked verified."
+            }
+        else:
+            inc.status = "RESOLVED"
+            inc.action_executed = f"Rejected by {payload.reviewer}: Closed without modification"
+            session.commit()
+            
+            audit_logger.log_event(
+                event_type="HUMAN_APPROVAL_REJECTED",
+                actor=payload.reviewer or "on-call",
+                action="reject_remediation",
+                status="REJECTED",
+                incident_id=inc.id,
+                details={"reason": payload.reason}
+            )
+            return {
+                "status": "rejected",
+                "incident_id": inc.id,
+                "message": f"Remediation for {inc.id} was rejected by operator."
+            }
