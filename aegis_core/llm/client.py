@@ -210,6 +210,15 @@ class LLMClient:
 
     # -- Public API -----------------------------------------------------------
 
+    def stream_explanation(self, prompt: str, chunk_size: int = 16):
+        """Generator yielding token-like chunks for real-time streaming LLM UI."""
+        full_response = self.call(prompt)
+        text = full_response.summary
+        words = text.split(" ")
+        for i in range(0, len(words), 3):
+            chunk = " ".join(words[i:i+3]) + (" " if i+3 < len(words) else "")
+            yield chunk
+
     def generate_incident_explanation(
         self,
         domain: str,

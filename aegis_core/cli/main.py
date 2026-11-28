@@ -153,6 +153,22 @@ Type 'help' or '?' to list commands. Type 'exit' or 'quit' to exit.
         else:
             print(f"Error fetching benchmarks: {res.text}")
 
+    def do_notifications(self, arg):
+        """Show notification dispatch status: notifications"""
+        res = self.client.get("/api/v1/notifications/status")
+        if res.status_code == 200:
+            print(json.dumps(res.json(), indent=2))
+        else:
+            print(f"Error fetching notifications status: {res.status_code}")
+
+    def do_export(self, arg):
+        """Export executive incident report as Markdown: export"""
+        res = self.client.get("/api/v1/incidents/export/markdown")
+        if res.status_code == 200:
+            print(res.json().get("markdown", ""))
+        else:
+            print(f"Error exporting markdown: {res.status_code}")
+
     def do_exit(self, arg):
         """Exit the AegisOps REPL."""
         print("Shutting down operator session. Goodbye!")

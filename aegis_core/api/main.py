@@ -2,9 +2,9 @@
 import os
 import json
 from contextlib import asynccontextmanager
-from typing import List
+from typing import List, Optional
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, Depends
-from fastapi.responses import RedirectResponse, FileResponse
+from fastapi.responses import RedirectResponse, FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from aegis_core.core.config import settings
@@ -456,6 +456,81 @@ def llm_explain(payload: dict):
     max_tokens = int(payload.get("max_tokens", 256))
     result = _llm_client.call(prompt, max_tokens=max_tokens)
     return result.to_dict()
+
+@app.post("/api/v1/llm/explain/stream")
+def llm_explain_stream(payload: dict):
+    """Server-Sent Events / chunked stream for real-time LLM diagnosis."""
+    prompt = payload.get("prompt", "Explain this incident.")
+    
+    def event_stream():
+        for chunk in _llm_client.stream_explanation(prompt):
+            yield f"data: {json.dumps({'chunk': chunk})}\n\n"
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream")
+
+# ----------------- Notifications Configuration & History Endpoints ----------------- #
+
+class NotificationConfigPayload(BaseModel):
+    slack_webhook_url: Optional[str] = None
+    pagerduty_routing_key: Optional[str] = None
+    generic_webhook_url: Optional[str] = None
+
+@app.get("/api/v1/notifications/status")
+def get_notifications_status():
+    """Returns the current state and stats of all external notification channels."""
+    return orchestrator.notification_dispatcher.get_status()
+
+@app.post("/api/v1/notifications/configure")
+def configure_notifications(req: NotificationConfigPayload):
+    """Dynamically sets or updates Slack/PagerDuty/Webhook alerting destinations."""
+    orchestrator.notification_dispatcher.configure(
+        slack_webhook_url=req.slack_webhook_url,
+        pagerduty_routing_key=req.pagerduty_routing_key,
+        generic_webhook_url=req.generic_webhook_url
+    )
+    return {
+        "status": "configured",
+        "current": orchestrator.notification_dispatcher.get_status()
+    }
+
+@app.get("/api/v1/notifications/history")
+def get_notifications_history(limit: int = 50):
+    """Returns recent notification dispatch logs."""
+    history = orchestrator.notification_dispatcher.notification_history[-limit:][::-1]
+    return {
+        "total_dispatches": len(orchestrator.notification_dispatcher.notification_history),
+        "history": history
+    }
+
+# ----------------- Incident Export Endpoints (JSON / Markdown / Runbook) ----------------- #
+
+@app.get("/api/v1/incidents/export/markdown")
+def export_incidents_markdown():
+    """Exports all recent incidents as an executive Markdown post-mortem incident report."""
+    incidents = monitoring_daemon.incident_history
+    lines = [
+        "# AegisOps Executive Incident & Post-Mortem Report",
+        f"Generated: {json.dumps(settings.APP_NAME)} Operational Platform",
+        "",
+        "## Summary of Active & Remediated Incidents",
+        ""
+    ]
+    if not incidents:
+        lines.append("_No incidents currently recorded._")
+    else:
+        for idx, inc in enumerate(incidents, 1):
+            lines.extend([
+                f"### {idx}. [{inc.severity.value}] {inc.title} (`{inc.id}`)",
+                f"- **Domain:** `{inc.domain.value}`",
+                f"- **Status:** `{inc.status.value}`",
+                f"- **Root Cause:** {inc.root_cause or 'Diagnostic in progress'}",
+                f"- **Action Executed:** `{inc.action_executed or 'None'}`",
+                f"- **Verification:** `{'PASSED' if inc.verification_passed else 'PENDING/FAILED'}`",
+                ""
+            ])
+    content = "\n".join(lines)
+    return {"markdown": content}
 
 # ----------------- Alertmanager Webhook Receiver ----------------- #
 

@@ -1,7 +1,7 @@
 # 🛡️ AegisOps: Autonomous Closed-Loop Incident Remediation & Self-Healing ML Platform
 **Agentic AI + AIOps + LLMOps + MLOps**
 
-[![Tests](https://img.shields.io/badge/pytest-165%20passed-success)](tests/)
+[![Tests](https://img.shields.io/badge/pytest-168%20passed-success)](tests/)
 [![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-green.svg)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-19%20%2B%20TypeScript-61dafb.svg)](frontend/)

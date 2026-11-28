@@ -16,6 +16,15 @@ class NotificationDispatcher:
         self.pagerduty_routing_key: Optional[str] = None
         self.generic_webhook_url: Optional[str] = None
 
+    def get_status(self) -> Dict[str, Any]:
+        """Returns the configuration status and notification count."""
+        return {
+            "slack_configured": bool(self.slack_webhook_url),
+            "pagerduty_configured": bool(self.pagerduty_routing_key),
+            "webhook_configured": bool(self.generic_webhook_url),
+            "total_dispatches": len(self.notification_history)
+        }
+
     def configure(
         self,
         slack_webhook_url: Optional[str] = None,
