@@ -569,3 +569,35 @@ async def receive_alertmanager_webhook(payload: AlertmanagerWebhookPayload):
             monitoring_daemon.poll_once()
 
     return {"status": "webhook_received", "alerts_processed": len(payload.alerts)}
+
+# ----------------- Statistical ML Drift Profiling Endpoints ----------------- #
+
+from aegis_core.mlops.drift_profiler import StatisticalDriftProfiler
+
+class DriftProfileRequest(BaseModel):
+    baseline_samples: Optional[List[float]] = None
+    current_samples: Optional[List[float]] = None
+    samples_count: int = 400
+    mean_shift: float = 0.35
+
+@app.post("/api/v1/mlops/drift-profile")
+def profile_ml_drift(req: DriftProfileRequest):
+    """Computes KS-test, Wasserstein distance, and PSI across baseline and production feature distributions."""
+    if req.baseline_samples and req.current_samples:
+        b_data = req.baseline_samples
+        c_data = req.current_samples
+    else:
+        # Generate synthetic distribution shift on demand
+        batch = StatisticalDriftProfiler.generate_synthetic_drift_batch(
+            n_samples=req.samples_count,
+            mean_shift=req.mean_shift
+        )
+        b_data = batch["baseline"]
+        c_data = batch["current"]
+
+    profile = StatisticalDriftProfiler.profile_feature_drift(b_data, c_data)
+    return {
+        "status": "profiled",
+        "sample_size": len(b_data),
+        "profile": profile
+    }
