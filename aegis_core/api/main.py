@@ -435,6 +435,28 @@ def trigger_chaos_experiment(req: ChaosInjectRequest):
         return {"status": "error", "detail": str(e)}
 
 
+from aegis_core.llm.client import LLMClient as _LLMClient
+_llm_client = _LLMClient()
+
+@app.get("/api/v1/llm/providers")
+def get_llm_provider_status():
+    """Returns availability and configuration of each LLM provider in the fallback chain."""
+    return {
+        "active_provider_chain": _llm_client._chain,
+        "pinned_provider": _llm_client._pinned,
+        "providers": _llm_client.get_provider_status(),
+    }
+
+@app.post("/api/v1/llm/explain")
+def llm_explain(payload: dict):
+    """Ad-hoc LLM explanation endpoint for dashboard use.
+    Body: { "prompt": "...", "max_tokens": 256 }
+    """
+    prompt = payload.get("prompt", "Explain this incident.")
+    max_tokens = int(payload.get("max_tokens", 256))
+    result = _llm_client.call(prompt, max_tokens=max_tokens)
+    return result.to_dict()
+
 # ----------------- Alertmanager Webhook Receiver ----------------- #
 
 class AlertmanagerWebhookPayload(BaseModel):

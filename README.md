@@ -1,12 +1,15 @@
 # 🛡️ AegisOps: Autonomous Closed-Loop Incident Remediation & Self-Healing ML Platform
 **Agentic AI + AIOps + LLMOps + MLOps**
 
-[![Tests](https://img.shields.io/badge/pytest-78%20passed-success)](tests/)
+[![Tests](https://img.shields.io/badge/pytest-165%20passed-success)](tests/)
 [![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-green.svg)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-19%20%2B%20TypeScript-61dafb.svg)](frontend/)
-[![Docker](https://img.shields.io/badge/Docker-Ready-2496ed.svg)](deployments/docker/)
+[![Docker](https://img.shields.io/badge/Docker-9%20Services-2496ed.svg)](deployments/docker/)
 [![Kubernetes](https://img.shields.io/badge/Kubernetes-Manifests%20%2B%20Helm-326ce5.svg)](deployments/kubernetes/)
+[![JWT](https://img.shields.io/badge/Auth-JWT%20%2B%20RBAC-orange.svg)](aegis_core/auth/)
+[![Jaeger](https://img.shields.io/badge/Tracing-Jaeger%20OTLP-blueviolet.svg)](aegis_core/telemetry/)
+[![LLM](https://img.shields.io/badge/LLM-Gemini%20%7C%20OpenAI%20%7C%20Anthropic%20%7C%20Ollama-ff6b35.svg)](aegis_core/llm/)
 
 ---
 

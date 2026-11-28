@@ -27,6 +27,16 @@ class Settings(BaseSettings):
     REQUIRE_HUMAN_APPROVAL_HIGH_RISK: bool = True
     MAX_REMEDIATION_RETRIES: int = 2
 
+    # ── LLM Provider Configuration ────────────────────────────────────────────
+    LLM_PROVIDER: str = "auto"         # auto | gemini | openai | anthropic | ollama
+    GEMINI_API_KEY: str = ""           # Set via env: GEMINI_API_KEY
+    GEMINI_MODEL: str = "gemini-2.0-flash"
+    OPENAI_API_KEY: str = ""           # Set via env: OPENAI_API_KEY
+    OPENAI_MODEL: str = "gpt-4o-mini"
+    OPENAI_BASE_URL: str = "https://api.openai.com/v1"
+    ANTHROPIC_API_KEY: str = ""        # Set via env: ANTHROPIC_API_KEY
+    ANTHROPIC_MODEL: str = "claude-3-5-haiku-20241022"
+
     # ── Authentication ────────────────────────────────────────────────────────
     ENABLE_AUTH: bool = False          # Set True in production
     JWT_SECRET: str = "aegisops-super-secret-change-in-production-32chars!"
