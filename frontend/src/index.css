@@ -1,111 +1,204 @@
+/* Industrial Minimalism + Selective Spatial UI & Liquid Glass for AegisOps */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600;700&display=swap');
+
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  --bg-foundation: #0B0F14;
+  --bg-sidebar: #101720;
+  --bg-surface: #151D27;
+  --bg-elevated: #1B2633;
+  --border-subtle: #202D3D;
+  --border-strong: #2D3D52;
+  --accent-cyan: #22C5E5;
+  --accent-blue: #3B82F6;
+  --status-success: #22C55E;
+  --status-warning: #F59E0B;
+  --status-critical: #EF4444;
+  --text-primary: #E5EAF0;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'JetBrains Mono', monospace;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
-
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
+  /* Liquid Glass tokens */
+  --liquid-glass-bg: rgba(21, 29, 39, 0.65);
+  --liquid-glass-border: rgba(255, 255, 255, 0.08);
+  --liquid-glass-shimmer: linear-gradient(135deg, rgba(34, 197, 229, 0.25) 0%, rgba(59, 130, 246, 0.08) 50%, rgba(34, 197, 229, 0.18) 100%);
+  --spatial-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.6), 0 0 1px 1px rgba(255, 255, 255, 0.05);
+  --spatial-shadow-lift: 0 24px 48px -8px rgba(0, 0, 0, 0.75), 0 0 2px 1px rgba(34, 197, 229, 0.25);
 }
 
 body {
   margin: 0;
+  padding: 0;
+  background-color: var(--bg-foundation) !important;
+  background-image: 
+    radial-gradient(ellipse 60% 40% at 15% 0%, rgba(34, 197, 229, 0.04) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 30% at 85% 90%, rgba(59, 130, 246, 0.03) 0%, transparent 60%) !important;
+  color: var(--text-primary) !important;
+  font-family: var(--font-sans) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+/* Custom Scrollbars for High-Density Technical Dashboards */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0B0F14;
+}
+::-webkit-scrollbar-thumb {
+  background: #1F2A38;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #2D3D52;
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
-}
-
+/* Technical typography overrides */
+.font-mono,
+pre,
 code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+kbd,
+.tabular-nums {
+  font-family: var(--font-mono) !important;
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+/* ========================================================
+   LIQUID GLASS & SPATIAL UI UTILITIES
+   ======================================================== */
+
+/* Liquid Glass Panel: Translucent, frosted backdrop, refractive subtle border */
+.liquid-glass {
+  background: var(--liquid-glass-bg) !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+  border: 1px solid var(--liquid-glass-border) !important;
+  box-shadow: var(--spatial-shadow) !important;
+  position: relative;
+}
+
+/* Iridescent chromatic border highlight */
+.liquid-glass-iridescent {
+  position: relative;
+}
+.liquid-glass-iridescent::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(34, 197, 229, 0.35) 0%, rgba(168, 85, 247, 0.12) 50%, rgba(59, 130, 246, 0.3) 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Spatial Depth & Perspective Hover Lift */
+.spatial-card {
+  perspective: 1000px;
+  transform: translateZ(0);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms ease;
+  will-change: transform, box-shadow;
+}
+
+.spatial-card:hover {
+  transform: translateY(-2px) translateZ(10px);
+  box-shadow: var(--spatial-shadow-lift) !important;
+  border-color: rgba(34, 197, 229, 0.35) !important;
+}
+
+/* Spatial UI Navigation items */
+.spatial-nav-item {
+  transform: translateZ(0);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background 120ms ease, color 120ms ease;
+}
+.spatial-nav-item:hover {
+  transform: translateX(2px);
+}
+
+/* Topbar Shimmer line */
+.liquid-shimmer-border {
+  position: relative;
+}
+.liquid-shimmer-border::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgba(34, 197, 229, 0.4) 30%, rgba(59, 130, 246, 0.3) 70%, transparent 100%);
+  pointer-events: none;
+}
+
+/* Fluid Glass Button with Spatial Reflection */
+.liquid-button {
+  background: rgba(21, 29, 39, 0.7) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+.liquid-button:hover {
+  background: rgba(34, 197, 229, 0.15) !important;
+  border-color: rgba(34, 197, 229, 0.45) !important;
+  transform: translateY(-1px) scale(1.01);
+  box-shadow: 0 4px 16px rgba(34, 197, 229, 0.15) !important;
+}
+
+/* Industrial Component Styling */
+.aegis-screen-content {
+  background: #0B0F14 !important;
+  color: #E5EAF0 !important;
+}
+
+/* Restrained, flat surfaces */
+.bg-surface,
+.bg-card,
+[class*="bg-card"],
+[class*="bg-elevated"] {
+  background-color: var(--bg-surface) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+/* Crisp table borders */
+table,
+th,
+td {
+  border-color: #202D3D !important;
+}
+
+/* Focus and Primary Action States */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent-cyan) !important;
+  outline-offset: 1px !important;
+}
+
+/* Restrained Cyan Accent for Primary Controls */
+.bg-primary,
+.bg-primary-container {
+  background-color: rgba(34, 197, 229, 0.12) !important;
+  border-color: rgba(34, 197, 229, 0.4) !important;
+  color: #22C5E5 !important;
+}
+
+/* Status colors rigor */
+.text-success,
+.bg-success-container {
+  color: #22C55E !important;
+}
+.text-warning,
+.bg-warning-container {
+  color: #F59E0B !important;
+}
+.text-critical,
+.bg-critical-container {
+  color: #EF4444 !important;
 }

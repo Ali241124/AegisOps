@@ -71,4 +71,16 @@ class AutonomousMonitoringDaemon:
                 return res.json()
         except Exception:
             pass
+
+        # In-process dev/test fallback when external services aren't running as separate HTTP servers
+        try:
+            if "8003" in url or "recommendation" in url or "model" in url:
+                from target_services.models.recommendation_service import metrics as model_metrics_fn
+                return model_metrics_fn()
+            elif "8002" in url or "chatbot" in url:
+                from target_services.chatbot.chatbot_service import chatbot_metrics as chatbot_metrics_fn
+                return chatbot_metrics_fn()
+        except Exception:
+            pass
+
         return {}
