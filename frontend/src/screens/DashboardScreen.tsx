@@ -1,5 +1,6 @@
 // Dashboard / Executive Overview - Screen 01
 import { useState, useEffect } from 'react';
+import { api } from '../api';
 
 function MiniChart({ color, points }: { color: string; points: number[] }) {
   const max = Math.max(...points);
@@ -30,6 +31,15 @@ export default function DashboardScreen({ onNavigate }: { onNavigate?: (s: any) 
   const [, setTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setTick(x => x + 1), 3000); return () => clearInterval(t); }, []);
 
+  const [windowRange, setWindowRange] = useState('Last 24 hours');
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await api.getIncidents();
+    setTick(x => x + 1);
+    setRefreshing(false);
+  };
   const healthPoints = [98,97,99,99,98,96,94,91,88,89,92,96,97,99,99];
   const cpuPoints   = [38,40,41,42,43,41,42,44,43,42,41,43,42,42,42];
   const memPoints   = [62,64,65,67,66,65,67,68,67,68,69,68,67,68,68];
@@ -44,8 +54,12 @@ export default function DashboardScreen({ onNavigate }: { onNavigate?: (s: any) 
         </div>
         <div className="page-header-right">
           <span className="demo-badge">DEMO DATA</span>
-          <button className="btn btn-ghost btn-sm">Last 24 hours ↓</button>
-          <button className="btn btn-ghost btn-sm">↻ Refresh</button>
+          <select className="select-input" value={windowRange} onChange={e => setWindowRange(e.target.value)} style={{ fontSize: 12, padding: '4px 24px 4px 10px' }}>
+            <option>Last 24 hours</option>
+            <option>Last 7 days</option>
+            <option>Last 1 hour</option>
+          </select>
+          <button className="btn btn-ghost btn-sm" onClick={handleRefresh}>{refreshing ? 'Refreshing...' : '↻ Refresh'}</button>
         </div>
       </div>
 
@@ -163,7 +177,7 @@ export default function DashboardScreen({ onNavigate }: { onNavigate?: (s: any) 
             { id: 'INC-2026-0041', title: 'Elevated inference latency', svc: 'fraud-detector', sev: 'Warning', status: 'Investigating', sevColor: 'var(--status-warning)' },
             { id: 'INC-2026-0040', title: 'Consumer lag above threshold', svc: 'event-stream', sev: 'Warning', status: 'Investigating', sevColor: 'var(--status-warning)' },
           ].map(inc => (
-            <div key={inc.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid var(--border-subtle)' }}>
+            <div key={inc.id} onClick={() => onNavigate?.('ai-investigation')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid var(--border-subtle)', cursor: 'pointer' }}>
               <div style={{ width: 3, height: 36, background: inc.sevColor, borderRadius: 2, flexShrink: 0 }} />
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 10, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>{inc.id}</div>

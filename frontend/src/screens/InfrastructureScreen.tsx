@@ -1,5 +1,5 @@
 // Infrastructure Monitoring - Screen 02
-export default function InfrastructureScreen() {
+export default function InfrastructureScreen({ onNavigate }: { onNavigate?: (s: any) => void }) {
   const services = [
     { name: 'payment-api', type: 'Kubernetes service', env: 'PROD', status: 'Degraded', cpu: '78%', mem: '82%', lat: '842ms', checked: '3s ago', statusColor: 'var(--status-critical)' },
     { name: 'auth-service', type: 'Kubernetes service', env: 'PROD', status: 'Healthy', cpu: '32%', mem: '48%', lat: '46ms', checked: '3s ago', statusColor: 'var(--status-success)' },
@@ -155,7 +155,7 @@ export default function InfrastructureScreen() {
             </div>
           </div>
           <div style={{ marginTop: 14 }}>
-            <button className="btn btn-ghost btn-sm" style={{ color: 'var(--accent-cyan)', fontSize: 12 }}>Open incident INC-2026-0042 →</button>
+            <button className="btn btn-ghost btn-sm" style={{ color: 'var(--accent-cyan)', fontSize: 12 }} onClick={() => onNavigate?.('incidents')}>Open incident INC-2026-0042 →</button>
           </div>
         </div>
       </div>

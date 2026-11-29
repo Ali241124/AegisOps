@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import './index.css';
+import { api } from './api';
 
 // Screen imports
 import DashboardScreen from './screens/DashboardScreen';
@@ -23,7 +24,7 @@ import AuditSecurityScreen from './screens/AuditSecurityScreen';
 import SettingsScreen from './screens/SettingsScreen';
 import LoginScreen from './screens/LoginScreen';
 
-type Screen =
+export type Screen =
   | 'dashboard' | 'infrastructure' | 'services' | 'incidents' | 'logs'
   | 'ai-investigation' | 'agent-control' | 'incident-intelligence'
   | 'remediation' | 'automation-policies' | 'approval-queue'
@@ -112,7 +113,6 @@ function NavIcon({ name }: { name: string }) {
     settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
     menu: 'M3 12h18M3 6h18M3 18h18',
     bell: 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0',
-    user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   };
   const d = icons[name] || icons['grid'];
   return (
@@ -125,24 +125,24 @@ function NavIcon({ name }: { name: string }) {
 function renderContent(screen: Screen, setScreen: (s: Screen) => void) {
   switch (screen) {
     case 'dashboard': return <DashboardScreen onNavigate={setScreen} />;
-    case 'infrastructure': return <InfrastructureScreen />;
+    case 'infrastructure': return <InfrastructureScreen onNavigate={setScreen} />;
     case 'services': return <ServicesScreen />;
-    case 'incidents': return <IncidentsScreen />;
+    case 'incidents': return <IncidentsScreen onNavigate={setScreen} />;
     case 'logs': return <LogsTracesScreen />;
-    case 'ai-investigation': return <AIInvestigationScreen />;
-    case 'agent-control': return <AgentControlScreen />;
-    case 'incident-intelligence': return <IncidentIntelligenceScreen />;
+    case 'ai-investigation': return <AIInvestigationScreen onNavigate={setScreen} />;
+    case 'agent-control': return <AgentControlScreen onNavigate={setScreen} />;
+    case 'incident-intelligence': return <IncidentIntelligenceScreen onNavigate={setScreen} />;
     case 'remediation': return <RemediationCenterScreen />;
     case 'automation-policies': return <AutomationPoliciesScreen />;
     case 'approval-queue': return <ApprovalQueueScreen />;
     case 'mlops': return <MLOpsScreen />;
     case 'llmops': return <LLMOpsScreen />;
     case 'data-pipelines': return <DataPipelinesScreen />;
-    case 'chaos': return <ChaosEngineeringScreen />;
+    case 'chaos': return <ChaosEngineeringScreen onNavigate={setScreen} />;
     case 'experiments': return <ExperimentsScreen />;
     case 'integrations': return <IntegrationsScreen />;
     case 'audit': return <AuditSecurityScreen />;
-    case 'settings': return <SettingsScreen />;
+    case 'settings': return <SettingsScreen onNavigate={setScreen} />;
     default: return <DashboardScreen onNavigate={setScreen} />;
   }
 }
@@ -150,16 +150,49 @@ function renderContent(screen: Screen, setScreen: (s: Screen) => void) {
 export default function App() {
   const [screen, setScreen] = useState<Screen>('dashboard');
   const [loggedIn, setLoggedIn] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [env, setEnv] = useState<'Production' | 'Staging' | 'Development'>('Production');
+  const [envMenuOpen, setEnvMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
+  const [notifications, setNotifications] = useState([
+    { id: 1, title: 'INC-2026-0042: DB Pool Exhaustion', desc: 'payment-api awaiting human approval', time: '2m ago', unread: true, target: 'remediation' as Screen },
+    { id: 2, title: 'INC-2026-0041: Inference Latency', desc: 'fraud-detector diagnosed by ML Agent', time: '10m ago', unread: true, target: 'ai-investigation' as Screen },
+    { id: 3, title: 'CHAOS-2026-0018 Passed', desc: 'catalog-api recovered in 26.2s', time: '1h ago', unread: false, target: 'chaos' as Screen },
+  ]);
+
+  useEffect(() => {
+    api.getHealth().then(res => setBackendOnline(!!res));
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen(v => !v);
+      }
+      if (e.key === 'Escape') {
+        setSearchOpen(false);
+        setNotifOpen(false);
+        setEnvMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   if (!loggedIn) {
     return <LoginScreen onLogin={() => setLoggedIn(true)} />;
   }
 
+  const allNavItems = NAV.flatMap(g => g.items);
+  const filteredNav = allNavItems.filter(i => i.label.toLowerCase().includes(searchQuery.toLowerCase()));
+  const unreadCount = notifications.filter(n => n.unread).length;
+
   return (
     <div className="app-shell" style={{ flexDirection: 'column' }}>
       {/* Top Bar */}
-      <div className="topbar">
-        <div className="topbar-logo">
+      <div className="topbar" style={{ position: 'relative', zIndex: 30 }}>
+        <div className="topbar-logo" style={{ cursor: 'pointer' }} onClick={() => setScreen('dashboard')}>
           <div className="topbar-logo-icon">A</div>
           <div>
             <div>AegisOps</div>
@@ -167,7 +200,12 @@ export default function App() {
           </div>
         </div>
         <div style={{ width: 1, height: 24, background: 'var(--border-subtle)', flexShrink: 0 }} />
-        <button className="btn-ghost btn-sm" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 8px' }}>
+        <button
+          className="btn-ghost btn-sm"
+          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 8px' }}
+          onClick={() => setSidebarOpen(v => !v)}
+          title="Toggle navigation"
+        >
           <NavIcon name="menu" />
         </button>
         <div className="topbar-breadcrumb">
@@ -175,73 +213,148 @@ export default function App() {
           <span>/</span>
           <span className="current">{BREADCRUMB[screen] ?? screen}</span>
         </div>
-        <div className="topbar-search">
+
+        {/* Search trigger */}
+        <div className="topbar-search" onClick={() => setSearchOpen(true)} style={{ cursor: 'pointer' }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 13, height: 13 }}>
             <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.3-4.3" />
           </svg>
           <span>Search anything...</span>
           <kbd>Ctrl K</kbd>
         </div>
-        <div className="topbar-env">
-          <span className="dot dot-status dot-green" />
-          <span style={{ fontSize: 12, fontWeight: 500 }}>Production</span>
-          <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>↓</span>
-        </div>
-        <div className="topbar-status">
-          <span className="dot dot-status dot-green" />
-          <span>All systems observed</span>
-        </div>
-        <div className="topbar-actions">
-          <div className="topbar-icon-btn">
-            <NavIcon name="bell" />
-          </div>
-          <div
-            className="topbar-avatar"
-            onClick={() => setScreen('settings')}
-            title="Settings"
-          >JD</div>
-        </div>
-      </div>
 
-      {/* Body */}
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-        {/* Sidebar */}
-        <div className="sidebar">
-          <div className="sidebar-workspace">
-            <span>⬡ Acme Engineering</span>
-            <span style={{ fontSize: 11 }}>∨</span>
+        {/* Environment selector */}
+        <div style={{ position: 'relative' }}>
+          <div className="topbar-env" onClick={() => setEnvMenuOpen(v => !v)}>
+            <span className="dot dot-status" style={{ background: env === 'Production' ? 'var(--status-success)' : env === 'Staging' ? 'var(--status-warning)' : 'var(--accent-cyan)' }} />
+            <span style={{ fontSize: 12, fontWeight: 500 }}>{env}</span>
+            <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>↓</span>
           </div>
-          {NAV.map(group => (
-            <div key={group.section}>
-              <div className="sidebar-category">{group.section}</div>
-              {group.items.map(item => (
+          {envMenuOpen && (
+            <div style={{ position: 'absolute', top: '110%', right: 0, width: 160, background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: 6, boxShadow: 'var(--shadow-lift)', zIndex: 50 }}>
+              {(['Production', 'Staging', 'Development'] as const).map(e => (
                 <div
-                  key={item.id}
-                  className={`sidebar-item${screen === item.id ? ' active' : ''}`}
-                  onClick={() => setScreen(item.id)}
+                  key={e}
+                  onClick={() => { setEnv(e); setEnvMenuOpen(false); }}
+                  style={{ padding: '7px 10px', borderRadius: 6, fontSize: 12, cursor: 'pointer', background: env === e ? 'var(--accent-cyan-dim)' : 'transparent', color: env === e ? 'var(--accent-cyan)' : 'var(--text-primary)' }}
                 >
-                  <NavIcon name={item.icon} />
-                  <span>{item.label}</span>
-                  {item.badge ? <span className="badge" style={{ marginLeft: 'auto', background: 'var(--status-critical)', color: '#fff', fontSize: 10, fontWeight: 600, borderRadius: 10, padding: '1px 6px' }}>{item.badge}</span> : null}
+                  {e}
                 </div>
               ))}
             </div>
-          ))}
-          <div style={{ marginTop: 'auto', borderTop: '1px solid var(--border-subtle)', padding: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', color: 'var(--text-secondary)', fontSize: 12 }}>
-              <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: '#000' }}>JD</div>
-              <div>
-                <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>Jamie Davis</div>
-                <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Workspace admin</div>
+          )}
+        </div>
+
+        <div className="topbar-status" title={backendOnline ? 'Connected to FastAPI backend' : 'Demo mode (backend offline)'}>
+          <span className="dot dot-status" style={{ background: backendOnline ? 'var(--status-success)' : 'var(--status-warning)' }} />
+          <span>{backendOnline ? 'Backend live' : 'Demo mode'}</span>
+        </div>
+
+        <div className="topbar-actions" style={{ position: 'relative' }}>
+          <div className="topbar-icon-btn" onClick={() => setNotifOpen(v => !v)} title="Notifications" style={{ position: 'relative' }}>
+            <NavIcon name="bell" />
+            {unreadCount > 0 && (
+              <span style={{ position: 'absolute', top: -3, right: -3, width: 14, height: 14, borderRadius: '50%', background: 'var(--status-critical)', color: '#fff', fontSize: 9, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                {unreadCount}
+              </span>
+            )}
+          </div>
+          {notifOpen && (
+            <div style={{ position: 'absolute', top: '115%', right: 0, width: 320, background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: 10, padding: 12, boxShadow: 'var(--shadow-lift)', zIndex: 50 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <span style={{ fontSize: 13, fontWeight: 600 }}>Notifications</span>
+                <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, padding: '2px 8px' }} onClick={() => setNotifications(n => n.map(x => ({ ...x, unread: false })))}>Mark all read</button>
               </div>
+              {notifications.map(n => (
+                <div
+                  key={n.id}
+                  onClick={() => { setScreen(n.target); setNotifOpen(false); }}
+                  style={{ padding: '8px 10px', borderRadius: 6, marginBottom: 6, cursor: 'pointer', background: n.unread ? 'var(--accent-cyan-dim)' : 'var(--bg-elevated)' }}
+                >
+                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>{n.title}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{n.desc}</div>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>{n.time}</div>
+                </div>
+              ))}
             </div>
-            <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--text-secondary)', cursor: 'pointer' }}>
-              <span>❓ Help & documentation</span>
+          )}
+          <div className="topbar-avatar" onClick={() => setScreen('settings')} title="Settings">JD</div>
+        </div>
+      </div>
+
+      {/* Command Palette Modal */}
+      {searchOpen && (
+        <div
+          onClick={() => setSearchOpen(false)}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: 90, zIndex: 100 }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{ width: 520, background: 'var(--bg-surface)', border: '1px solid var(--border-strong)', borderRadius: 12, padding: 14, boxShadow: 'var(--shadow-lift)' }}
+          >
+            <input
+              autoFocus
+              className="form-input"
+              placeholder="Jump to screen, incident, or service..."
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              style={{ marginBottom: 10 }}
+            />
+            <div style={{ maxHeight: 300, overflowY: 'auto' }}>
+              {filteredNav.map(item => (
+                <div
+                  key={item.id}
+                  onClick={() => { setScreen(item.id); setSearchOpen(false); setSearchQuery(''); }}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 6, cursor: 'pointer', color: 'var(--text-primary)' }}
+                  onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-elevated)')}
+                  onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+                >
+                  <NavIcon name={item.icon} />
+                  <span style={{ fontSize: 13 }}>{item.label}</span>
+                  <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text-muted)' }}>Screen</span>
+                </div>
+              ))}
             </div>
           </div>
         </div>
+      )}
 
-        {/* Main */}
+      {/* Body */}
+      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+        {sidebarOpen && (
+          <div className="sidebar">
+            <div className="sidebar-workspace" onClick={() => setScreen('settings')}>
+              <span>⬡ Acme Engineering</span>
+              <span style={{ fontSize: 11 }}>∨</span>
+            </div>
+            {NAV.map(group => (
+              <div key={group.section}>
+                <div className="sidebar-category">{group.section}</div>
+                {group.items.map(item => (
+                  <div
+                    key={item.id}
+                    className={`sidebar-item${screen === item.id ? ' active' : ''}`}
+                    onClick={() => setScreen(item.id)}
+                  >
+                    <NavIcon name={item.icon} />
+                    <span>{item.label}</span>
+                    {item.badge ? <span className="badge" style={{ marginLeft: 'auto', background: 'var(--status-critical)', color: '#fff', fontSize: 10, fontWeight: 600, borderRadius: 10, padding: '1px 6px' }}>{item.badge}</span> : null}
+                  </div>
+                ))}
+              </div>
+            ))}
+            <div style={{ marginTop: 'auto', borderTop: '1px solid var(--border-subtle)', padding: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', color: 'var(--text-secondary)', fontSize: 12 }} onClick={() => setScreen('settings')}>
+                <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: '#000' }}>JD</div>
+                <div>
+                  <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>Jamie Davis</div>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Workspace admin</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="main-wrapper">
           <div className="main-content">
             {renderContent(screen, setScreen)}

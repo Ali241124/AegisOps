@@ -1,8 +1,14 @@
 // Remediation Center - Screen 06
 import { useState } from 'react';
+import { api } from '../api';
 
 export default function RemediationCenterScreen() {
-  const [action, setAction] = useState<'approve' | 'reject' | null>(null);
+  const [action, setAction] = useState<'approve' | 'reject' | 'stopped' | 'info' | null>(null);
+
+  const handleDecision = async (decision: 'approve' | 'reject') => {
+    await api.approveAction('INC-2026-0042', decision);
+    setAction(decision);
+  };
 
   const steps = [
     { n: '01', label: 'Validate policy', detail: 'RB-018 / PRD-SAFE-02' },
@@ -44,7 +50,7 @@ export default function RemediationCenterScreen() {
           <div className="alert-label cyan" style={{ color: 'var(--accent-cyan)' }}>⊛ PRODUCTION SAFEGUARDS</div>
           <div>Scoped permissions · Human approval · Policy validation · Automatic rollback</div>
         </div>
-        <button className="btn btn-danger btn-sm" style={{ marginLeft: 'auto', flexShrink: 0 }}>Emergency stop</button>
+        <button className="btn btn-danger btn-sm" style={{ marginLeft: 'auto', flexShrink: 0 }} onClick={() => setAction('stopped')}>Emergency stop</button>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 16, marginBottom: 16 }}>
@@ -128,14 +134,22 @@ export default function RemediationCenterScreen() {
               <div style={{ background: 'rgba(248,81,73,0.1)', border: '1px solid rgba(248,81,73,0.3)', borderRadius: 8, padding: 12, textAlign: 'center', color: 'var(--status-critical)', fontWeight: 600 }}>
                 ✗ Action rejected.
               </div>
+            ) : action === 'stopped' ? (
+              <div style={{ background: 'rgba(248,81,73,0.1)', border: '1px solid rgba(248,81,73,0.3)', borderRadius: 8, padding: 12, textAlign: 'center', color: 'var(--status-critical)', fontWeight: 600 }}>
+                ⚠ Emergency stop activated. Execution halted.
+              </div>
+            ) : action === 'info' ? (
+              <div style={{ background: 'rgba(0,180,216,0.1)', border: '1px solid rgba(0,180,216,0.3)', borderRadius: 8, padding: 12, textAlign: 'center', color: 'var(--accent-cyan)', fontWeight: 600 }}>
+                ℹ Additional telemetry requested from Investigation Agent.
+              </div>
             ) : (
               <>
-                <button className="btn btn-primary w-full" style={{ marginBottom: 8, justifyContent: 'center' }} onClick={() => setAction('approve')}>
+                <button className="btn btn-primary w-full" style={{ marginBottom: 8, justifyContent: 'center' }} onClick={() => handleDecision('approve')}>
                   Review & approve →
                 </button>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  <button className="btn btn-danger" style={{ justifyContent: 'center' }} onClick={() => setAction('reject')}>Reject</button>
-                  <button className="btn btn-ghost" style={{ justifyContent: 'center' }}>Request more information</button>
+                  <button className="btn btn-danger" style={{ justifyContent: 'center' }} onClick={() => handleDecision('reject')}>Reject</button>
+                  <button className="btn btn-ghost" style={{ justifyContent: 'center' }} onClick={() => setAction('info')}>Request more information</button>
                 </div>
               </>
             )}

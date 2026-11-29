@@ -8,7 +8,7 @@ const MEMORIES = [
   { id: 'INC-2025-0271', date: '17 JAN', title: 'Order database saturation during traffic surge', svc: 'order-service · PostgreSQL', fix: 'Scale read replicas using reviewed runbook', match: '88% match', resolved: 'Resolved · 8m 19s' },
 ];
 
-export default function IncidentIntelligenceScreen() {
+export default function IncidentIntelligenceScreen({ onNavigate }: { onNavigate?: (s: any) => void }) {
   const [query, setQuery] = useState('Database connection failures after deployment');
 
   return (
@@ -105,7 +105,7 @@ export default function IncidentIntelligenceScreen() {
               </div>
             ))}
           </div>
-          <button className="btn btn-primary w-full" style={{ justifyContent: 'center', marginTop: 12 }}>Use as investigation evidence</button>
+          <button className="btn btn-primary w-full" style={{ justifyContent: 'center', marginTop: 12 }} onClick={() => onNavigate?.('ai-investigation')}>Use as investigation evidence</button>
         </div>
       </div>
     </div>

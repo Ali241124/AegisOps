@@ -1,5 +1,6 @@
 // Chaos Engineering - Screen 11
 import { useState } from 'react';
+import { api } from '../api';
 
 const SCENARIOS = [
   { name: 'CPU stress', desc: 'Compute saturation', active: true },
@@ -12,9 +13,14 @@ const SCENARIOS = [
   { name: 'Model degradation', desc: 'Prediction quality' },
 ];
 
-export default function ChaosEngineeringScreen() {
+export default function ChaosEngineeringScreen({ onNavigate }: { onNavigate?: (s: any) => void }) {
   const [selected, setSelected] = useState('CPU stress');
   const [requested, setRequested] = useState(false);
+
+  const handleRequest = async () => {
+    await api.injectFault({ fault_type: selected, target_service: 'payment-api-staging', duration_seconds: 120 });
+    setRequested(true);
+  };
 
   return (
     <div>
@@ -111,7 +117,7 @@ export default function ChaosEngineeringScreen() {
               ✓ Experiment approval requested!
             </div>
           ) : (
-            <button className="btn btn-primary w-full" style={{ justifyContent: 'center' }} onClick={() => setRequested(true)}>
+            <button className="btn btn-primary w-full" style={{ justifyContent: 'center' }} onClick={handleRequest}>
               Review & request approval
             </button>
           )}
@@ -154,7 +160,7 @@ export default function ChaosEngineeringScreen() {
               </div>
             ))}
           </div>
-          <button className="btn btn-ghost btn-sm w-full" style={{ justifyContent: 'center', marginTop: 12 }}>Open evaluation report</button>
+          <button className="btn btn-ghost btn-sm w-full" style={{ justifyContent: 'center', marginTop: 12 }} onClick={() => onNavigate?.('experiments')}>Open evaluation report</button>
         </div>
       </div>
     </div>

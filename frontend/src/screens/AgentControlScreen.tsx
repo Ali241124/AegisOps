@@ -1,5 +1,5 @@
 // Agent Control Center - Screen 05
-export default function AgentControlScreen() {
+export default function AgentControlScreen({ onNavigate }: { onNavigate?: (s: any) => void }) {
   const agents = [
     { key: 'O', label: 'O', name: 'Orchestrator Agent', status: 'Running', task: 'Coordinating incident response', model: 'GPT-4.1', duration: '01:24', statusColor: 'var(--status-success)', col: 1, row: 1, span: false },
     { key: 'M', label: 'M', name: 'Monitoring Agent', status: 'Running', task: 'Watching 18 service signals', model: 'Llama 3.3', duration: '01:24', statusColor: 'var(--status-success)', col: 0, row: 2, span: false },
@@ -124,7 +124,7 @@ export default function AgentControlScreen() {
                   <span key={t} style={{ fontSize: 12, color: 'var(--accent-cyan)', cursor: 'pointer' }}>{t}</span>
                 ))}
               </div>
-              <button className="btn btn-ghost btn-sm" style={{ color: 'var(--accent-cyan)', marginTop: 12 }}>Inspect investigation →</button>
+              <button className="btn btn-ghost btn-sm" style={{ color: 'var(--accent-cyan)', marginTop: 12 }} onClick={() => onNavigate?.('ai-investigation')}>Inspect investigation →</button>
             </div>
           </div>
 

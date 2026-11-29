@@ -9,8 +9,17 @@ const INCIDENTS = [
   { id: 'INC-2026-0038', title: 'Cache miss rate anomaly', sev: 'Low', svc: 'redis-cache', detected: '08:21:44', agent: 'Verification', status: 'Resolved', resolution: '2m 18s', sevColor: 'var(--status-success)' },
 ];
 
-export default function IncidentsScreen() {
+export default function IncidentsScreen({ onNavigate }: { onNavigate?: (s: any) => void }) {
   const [selected, setSelected] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [sevFilter, setSevFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('All');
+
+  const filtered = INCIDENTS.filter(inc =>
+    (sevFilter === 'All' || inc.sev === sevFilter) &&
+    (statusFilter === 'All' || inc.status === statusFilter) &&
+    (inc.title.toLowerCase().includes(search.toLowerCase()) || inc.id.toLowerCase().includes(search.toLowerCase()) || inc.svc.toLowerCase().includes(search.toLowerCase()))
+  );
 
   return (
     <div>
@@ -43,10 +52,23 @@ export default function IncidentsScreen() {
       {/* Filters */}
       <div className="card mb-4">
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <input className="search-input" placeholder="Search incidents..." style={{ width: 200 }} />
-          {['Severity: All ↓', 'Status: Open ↓', 'Service: All ↓', 'Production ↓', 'Last 7 days ↓'].map(f => (
-            <button key={f} className="btn btn-ghost btn-sm">{f}</button>
-          ))}
+          <input className="search-input" placeholder="Search incidents..." style={{ width: 200 }} value={search} onChange={e => setSearch(e.target.value)} />
+          <select className="select-input" value={sevFilter} onChange={e => setSevFilter(e.target.value)}>
+            <option value="All">Severity: All</option>
+            <option value="Critical">Critical</option>
+            <option value="Warning">Warning</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+          <select className="select-input" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+            <option value="All">Status: All</option>
+            <option value="Investigating">Investigating</option>
+            <option value="Diagnosed">Diagnosed</option>
+            <option value="Resolved">Resolved</option>
+          </select>
+          {(sevFilter !== 'All' || statusFilter !== 'All' || search) && (
+            <button className="btn btn-ghost btn-sm" onClick={() => { setSevFilter('All'); setStatusFilter('All'); setSearch(''); }}>Reset</button>
+          )}
         </div>
       </div>
 
@@ -65,7 +87,7 @@ export default function IncidentsScreen() {
             </tr>
           </thead>
           <tbody>
-            {INCIDENTS.map(inc => (
+            {filtered.map(inc => (
               <tr key={inc.id} onClick={() => setSelected(inc.id)} style={{ background: selected === inc.id ? 'var(--bg-elevated)' : '' }}>
                 <td>
                   <div className="mono" style={{ fontSize: 10 }}>{inc.id}</div>
@@ -131,7 +153,7 @@ export default function IncidentsScreen() {
             <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 8 }}>AI investigation in progress</div>
             <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Database pool saturation correlates with deployment v2.8.1.</div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>248 traces analyzed · 3 supporting evidence sources · 92% confidence</div>
-            <div style={{ marginTop: 12 }}><button className="btn btn-ghost btn-sm" style={{ color: 'var(--accent-cyan)' }}>Open AI investigation →</button></div>
+            <div style={{ marginTop: 12 }}><button className="btn btn-ghost btn-sm" style={{ color: 'var(--accent-cyan)' }} onClick={() => onNavigate?.('ai-investigation')}>Open AI investigation →</button></div>
           </div>
           <div className="card">
             <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 8 }}>Response ownership</div>

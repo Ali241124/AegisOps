@@ -1,5 +1,6 @@
 // Settings - Screen 15
 import { useState } from 'react';
+import { api } from '../api';
 
 const SECTIONS = [
   'General settings', 'Workspace configuration', 'Monitoring thresholds', 'Anomaly detection',
@@ -7,9 +8,15 @@ const SECTIONS = [
   'Notifications', 'Security settings', 'User management'
 ];
 
-export default function SettingsScreen() {
+export default function SettingsScreen({ onNavigate }: { onNavigate?: (s: any) => void }) {
   const [activeSec, setActiveSec] = useState('General settings');
   const [saved, setSaved] = useState(false);
+
+  const handleSave = async () => {
+    await api.updateSettings({ workspace_name: 'Acme Engineering', sensitivity: 'Balanced' });
+    setSaved(true);
+    setTimeout(() => setSaved(false), 3000);
+  };
 
   return (
     <div>
@@ -121,7 +128,7 @@ export default function SettingsScreen() {
                 <input className="form-input font-mono" defaultValue="vault://aegisops/providers/openai" style={{ fontSize: 12 }} />
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 10 }}>Secrets are managed in your vault and never displayed.</div>
-              <button className="btn btn-ghost btn-sm w-full" style={{ justifyContent: 'center' }}>Configure 7 agents</button>
+              <button className="btn btn-ghost btn-sm w-full" style={{ justifyContent: 'center' }} onClick={() => onNavigate?.('agent-control')}>Configure 7 agents</button>
             </div>
 
             <div className="card">
@@ -148,8 +155,8 @@ export default function SettingsScreen() {
             <div style={{ fontSize: 12, color: 'var(--status-success)' }}>✓ SSO + MFA required &nbsp;&nbsp; <span style={{ color: 'var(--text-muted)' }}>27 workspace members · Alerts: Slack + email · Audit retention: 365 days</span></div>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               {saved && <span style={{ fontSize: 12, color: 'var(--status-success)' }}>✓ Saved</span>}
-              <button className="btn btn-ghost btn-sm">Discard changes</button>
-              <button className="btn btn-primary btn-sm" onClick={() => setSaved(true)}>Save changes</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => setSaved(false)}>Discard changes</button>
+              <button className="btn btn-primary btn-sm" onClick={handleSave}>Save changes</button>
             </div>
           </div>
         </div>

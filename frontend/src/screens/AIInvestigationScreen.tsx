@@ -1,5 +1,5 @@
 // AI Investigation - Screen 04
-export default function AIInvestigationScreen() {
+export default function AIInvestigationScreen({ onNavigate }: { onNavigate?: (s: any) => void }) {
   const evidence = [
     { label: 'METRICS', title: 'DB connections 198 / 200', sub: 'Pool saturation at 99%' },
     { label: 'APPLICATION LOGS', title: 'ConnectionTimeoutException', sub: '142 errors in last 5 minutes' },
@@ -108,7 +108,7 @@ export default function AIInvestigationScreen() {
           <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
             <div style={{ fontSize: 10, fontFamily: 'var(--font-mono)', color: 'var(--status-warning)', letterSpacing: '0.08em', marginBottom: 6 }}>RECOMMENDED NEXT ACTION</div>
             <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>Restart the unhealthy service using approved runbook RB-018. A human must approve production execution.</div>
-            <button className="btn btn-ghost btn-sm" style={{ color: 'var(--accent-cyan)', marginTop: 10 }}>Review remediation →</button>
+            <button className="btn btn-ghost btn-sm" style={{ color: 'var(--accent-cyan)', marginTop: 10 }} onClick={() => onNavigate?.('remediation')}>Review remediation →</button>
           </div>
         </div>
       </div>
