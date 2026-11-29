@@ -21,7 +21,12 @@ export const InvestigationScreen: React.FC = () => {
           <p className="text-xs text-slate-500 mt-1">Automated hypothesis formulation, Bayesian causal graphs, and multimodal telemetry correlation.</p>
         </div>
         <div className="flex items-center gap-2">
-          <button className="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-mono font-bold cursor-pointer transition-all shadow-sm flex items-center gap-1.5">
+          <button
+            onClick={() => {
+              alert('AI Deep Correlation triggered across Jaeger distributed traces and Bayesian causal graphs.');
+            }}
+            className="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-mono font-bold cursor-pointer transition-all shadow-sm flex items-center gap-1.5"
+          >
             <span className="material-symbols-outlined text-sm">psychology</span> Run Deep Correlation
           </button>
         </div>
@@ -35,11 +40,10 @@ export const InvestigationScreen: React.FC = () => {
               <div
                 key={idx}
                 onClick={() => setSelectedHypothesis(idx)}
-                className={`p-4 rounded-xl border transition-all cursor-pointer ${
-                  selectedHypothesis === idx
+                className={`p-4 rounded-xl border transition-all cursor-pointer ${selectedHypothesis === idx
                     ? 'bg-sky-50/80 border-sky-300 shadow-sm'
                     : 'bg-white/80 hover:bg-slate-50 border-slate-200'
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between mb-2">
                   <h3 className="text-sm font-bold text-slate-900">{h.title}</h3>

@@ -1,171 +1,146 @@
-import React, { useState } from 'react';
+// Incident Management - Screen 03
+import { useState } from 'react';
 
-export const IncidentsScreen: React.FC = () => {
-  const [selectedIncident, setSelectedIncident] = useState('INC-2409');
+const INCIDENTS = [
+  { id: 'INC-2026-0042', title: 'Database Connection Pool Exhaustion', sev: 'Critical', svc: 'payment-api', detected: '09:41:12', agent: 'Investigation', status: 'Investigating', resolution: '–', sevColor: 'var(--status-critical)' },
+  { id: 'INC-2026-0041', title: 'Elevated inference latency', sev: 'Warning', svc: 'fraud-detector', detected: '09:32:04', agent: 'ML Diagnosis', status: 'Diagnosed', resolution: '–', sevColor: 'var(--status-warning)' },
+  { id: 'INC-2026-0040', title: 'Consumer lag above threshold', sev: 'Warning', svc: 'event-stream', detected: '09:18:36', agent: 'Investigation', status: 'Investigating', resolution: '–', sevColor: 'var(--status-warning)' },
+  { id: 'INC-2026-0039', title: 'High pod restart count', sev: 'Medium', svc: 'auth-service', detected: '08:56:10', agent: 'Verification', status: 'Resolved', resolution: '3m 24s', sevColor: 'var(--status-success)' },
+  { id: 'INC-2026-0038', title: 'Cache miss rate anomaly', sev: 'Low', svc: 'redis-cache', detected: '08:21:44', agent: 'Verification', status: 'Resolved', resolution: '2m 18s', sevColor: 'var(--status-success)' },
+];
 
-  const incidents = [
-    {
-      id: 'INC-2409',
-      title: 'Inference p95 latency spike (840ms)',
-      component: 'Recommendation Service · Prometheus',
-      severity: 'CRITICAL',
-      status: 'Awaiting Approval',
-      agent: 'Investigation',
-      created: '10:30 UTC',
-      timeline: [
-        { time: '10:30', desc: 'Anomaly detected (p95 840ms)' },
-        { time: '10:31', desc: 'Incident automatically created' },
-        { time: '10:32', desc: 'Monitoring agent collected evidence' },
-        { time: '10:33', desc: 'Investigation agent started root-cause analysis' },
-      ],
-      proposedAction: 'Scale inference replicas from 3 to 6 and re-route 30% traffic to fallback cluster.',
-    },
-    {
-      id: 'INC-2408',
-      title: 'Feature PSI drift > 0.25 on user_affinity',
-      component: 'ML Inference Engine · Model Monitor',
-      severity: 'HIGH',
-      status: 'Remediated',
-      agent: 'ML Diagnosis',
-      created: '10:12 UTC',
-      timeline: [
-        { time: '10:12', desc: 'Feature drift threshold breached' },
-        { time: '10:13', desc: 'Statistical profiler confirmed distribution shift' },
-        { time: '10:14', desc: 'Reverted model checkpoint to v2.3.9' },
-      ],
-      proposedAction: 'Rollback model version to v2.3.9 and trigger retrain job.',
-    },
-    {
-      id: 'INC-2407',
-      title: 'PostgreSQL connection pool near saturation (94%)',
-      component: 'PostgreSQL Primary · Connection Pooler',
-      severity: 'MEDIUM',
-      status: 'Resolved',
-      agent: 'DB Healer',
-      created: '09:45 UTC',
-      timeline: [
-        { time: '09:45', desc: 'Active connections 188/200' },
-        { time: '09:46', desc: 'Terminated 12 idle zombie sessions' },
-        { time: '09:47', desc: 'Connection pool restored to 42%' },
-      ],
-      proposedAction: 'Evict idle connections and tune pool timeout.',
-    },
-  ];
-
-  const active = incidents.find(i => i.id === selectedIncident) || incidents[0];
+export default function IncidentsScreen() {
+  const [selected, setSelected] = useState<string | null>(null);
 
   return (
-    <div className="flex flex-col gap-6 max-w-7xl mx-auto w-full text-slate-800">
-      {/* Incident Management Header */}
-      <div className="liquid-glass rounded-xl p-6 border border-white/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-rose-500 live-pulse-badge" />
-            <span className="font-mono text-xs text-rose-700 font-bold uppercase tracking-wider">Active Incident Queue</span>
-          </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Incident Management</h1>
-          <p className="text-xs text-slate-500 mt-1">Autonomous detection, root-cause diagnosis, policy validation, and closed-loop recovery.</p>
+    <div>
+      <div className="page-header">
+        <div className="page-header-left">
+          <h1>Incident management</h1>
+          <p>Detect, investigate, and resolve with a complete audit trail.</p>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-rose-50 text-rose-700 border border-rose-200">
-            1 Critical
-          </span>
-          <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-amber-50 text-amber-700 border border-amber-200">
-            1 Awaiting Approval
-          </span>
-          <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-            1 Resolved
-          </span>
+        <div className="page-header-right">
+          <span className="demo-badge">DEMO DATA</span>
         </div>
       </div>
 
-      {/* Main Grid: Incident List + Detail Pane */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Incident List */}
-        <div className="lg:col-span-2 liquid-glass rounded-xl p-5 border border-white/80 shadow-lg flex flex-col gap-3">
-          <h2 className="text-xs font-mono font-bold uppercase text-slate-500 tracking-wider">All Active & Historical Incidents</h2>
-          <div className="flex flex-col gap-2.5">
-            {incidents.map(inc => {
-              const isSelected = inc.id === selectedIncident;
-              return (
-                <div
-                  key={inc.id}
-                  onClick={() => setSelectedIncident(inc.id)}
-                  className={`p-4 rounded-xl border transition-all cursor-pointer ${
-                    isSelected
-                      ? 'bg-sky-50/80 border-sky-300 shadow-sm'
-                      : 'bg-white/80 hover:bg-slate-50/80 border-slate-200/80'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1.5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-sky-700">{inc.id}</span>
-                      <span className="text-slate-300">•</span>
-                      <span className="text-xs font-medium text-slate-500">{inc.created}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          inc.severity === 'CRITICAL'
-                            ? 'bg-rose-100 text-rose-700'
-                            : inc.severity === 'HIGH'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-slate-100 text-slate-700'
-                        }`}
-                      >
-                        {inc.severity}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
-                        {inc.status}
-                      </span>
-                    </div>
-                  </div>
-                  <h3 className="text-sm font-bold text-slate-900">{inc.title}</h3>
-                  <div className="text-xs text-slate-500 mt-1 font-mono">{inc.component}</div>
+      {/* Stats */}
+      <div className="stat-grid stat-grid-5 mb-4">
+        {[
+          { label: 'Total incidents', val: '24', col: 'val-white' },
+          { label: 'Critical', val: '01', col: 'val-red' },
+          { label: 'Open', val: '03', col: 'val-yellow' },
+          { label: 'Investigating', val: '02', col: 'val-cyan' },
+          { label: 'Resolved', val: '21', col: 'val-green' },
+        ].map(s => (
+          <div key={s.label} className="stat-card">
+            <div className="stat-label">{s.label}</div>
+            <div className={`stat-value ${s.col}`}>{s.val}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Filters */}
+      <div className="card mb-4">
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <input className="search-input" placeholder="Search incidents..." style={{ width: 200 }} />
+          {['Severity: All ↓', 'Status: Open ↓', 'Service: All ↓', 'Production ↓', 'Last 7 days ↓'].map(f => (
+            <button key={f} className="btn btn-ghost btn-sm">{f}</button>
+          ))}
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="card mb-4">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Incident / title</th>
+              <th>Severity</th>
+              <th>Service</th>
+              <th>Detected ↓</th>
+              <th>Agent</th>
+              <th>Status</th>
+              <th>Resolution</th>
+            </tr>
+          </thead>
+          <tbody>
+            {INCIDENTS.map(inc => (
+              <tr key={inc.id} onClick={() => setSelected(inc.id)} style={{ background: selected === inc.id ? 'var(--bg-elevated)' : '' }}>
+                <td>
+                  <div className="mono" style={{ fontSize: 10 }}>{inc.id}</div>
+                  <div style={{ fontWeight: 500 }}>{inc.title}</div>
+                </td>
+                <td><span style={{ color: inc.sevColor, fontWeight: 600, fontSize: 12 }}>● {inc.sev}</span></td>
+                <td><code style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--text-secondary)' }}>{inc.svc}</code></td>
+                <td><span style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>{inc.detected}</span></td>
+                <td><span style={{ fontSize: 12 }}>{inc.agent}</span></td>
+                <td>
+                  <span style={{ color: inc.status === 'Resolved' ? 'var(--status-success)' : inc.status === 'Diagnosed' ? 'var(--status-warning)' : 'var(--accent-cyan)', fontWeight: 500, fontSize: 12 }}>
+                    {inc.status}
+                  </span>
+                </td>
+                <td><span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--text-muted)' }}>{inc.resolution}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, fontSize: 11, color: 'var(--text-muted)' }}>
+          <span>Showing 5 of 24 incidents · Demo environment</span>
+          <div className="pagination">
+            <button>← Previous</button>
+            {[1,2,3].map(p => <button key={p} className={p === 1 ? 'active-page' : ''}>{p}</button>)}
+            <button>Next →</button>
+          </div>
+        </div>
+      </div>
+
+      {/* Lifecycle + AI + Ownership */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 16 }}>
+        <div className="card">
+          <div className="inline-label cyan mb-3">INCIDENT LIFECYCLE</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, overflowX: 'auto' }}>
+            {[
+              { label: 'Detected', done: true, active: false },
+              { label: 'Investigating', done: false, active: true },
+              { label: 'Diagnosed', done: false, active: false },
+              { label: 'Awaiting approval', done: false, active: false },
+              { label: 'Remediating', done: false, active: false },
+              { label: 'Verifying', done: false, active: false },
+              { label: 'Resolved', done: false, active: false },
+            ].map((step, i, arr) => (
+              <div key={step.label} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <div style={{
+                    width: 10, height: 10, borderRadius: '50%',
+                    background: step.done ? 'var(--status-success)' : step.active ? 'var(--accent-cyan)' : 'var(--bg-elevated)',
+                    border: `2px solid ${step.done ? 'var(--status-success)' : step.active ? 'var(--accent-cyan)' : 'var(--border-subtle)'}`,
+                  }} />
+                  <span style={{ fontSize: 12, color: step.done ? 'var(--status-success)' : step.active ? 'var(--accent-cyan)' : 'var(--text-muted)', whiteSpace: 'nowrap', fontWeight: step.active ? 600 : 400 }}>
+                    {step.label}
+                  </span>
                 </div>
-              );
-            })}
+                {i < arr.length - 1 && <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>→</span>}
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* Selected Incident Detail Pane */}
-        <div className="liquid-glass rounded-xl p-5 border border-white/80 shadow-lg flex flex-col gap-4">
-          <div className="border-b border-slate-100 pb-3">
-            <span className="text-[11px] font-mono font-bold text-sky-700 uppercase">{active.id} Detailed Analysis</span>
-            <h3 className="text-base font-bold text-slate-900 mt-1">{active.title}</h3>
-            <div className="flex items-center gap-2 mt-2">
-              <span className="text-xs text-slate-500 font-mono">Assigned Agent:</span>
-              <span className="text-xs font-bold font-mono text-sky-700">{active.agent}</span>
-            </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 16 }}>
+          <div className="card">
+            <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 8 }}>AI investigation in progress</div>
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Database pool saturation correlates with deployment v2.8.1.</div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>248 traces analyzed · 3 supporting evidence sources · 92% confidence</div>
+            <div style={{ marginTop: 12 }}><button className="btn btn-ghost btn-sm" style={{ color: 'var(--accent-cyan)' }}>Open AI investigation →</button></div>
           </div>
-
-          <div>
-            <h4 className="text-xs font-mono font-bold uppercase text-slate-500 mb-2.5">Autonomous Timeline</h4>
-            <div className="flex flex-col gap-2 relative pl-4 border-l-2 border-slate-200">
-              {active.timeline.map((step, idx) => (
-                <div key={idx} className="relative">
-                  <span className="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-sky-600" />
-                  <span className="text-[11px] font-mono font-bold text-slate-500">{step.time}</span>
-                  <p className="text-xs text-slate-700 font-medium">{step.desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="bg-sky-50/80 border border-sky-200/80 rounded-xl p-3.5 mt-auto">
-            <h4 className="text-xs font-mono font-bold text-sky-900 uppercase">Supervisor Recommended Action</h4>
-            <p className="text-xs text-slate-700 mt-1 leading-relaxed">{active.proposedAction}</p>
-            <div className="flex items-center gap-2 mt-3">
-              <button className="flex-1 py-1.5 px-3 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-mono font-bold cursor-pointer transition-all shadow-sm">
-                Approve & Execute
-              </button>
-              <button className="py-1.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-lg text-xs font-mono font-semibold cursor-pointer transition-all">
-                Reject
-              </button>
-            </div>
+          <div className="card">
+            <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 8 }}>Response ownership</div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Investigation Agent / on-call Jamie Davis</div>
+            <div style={{ fontSize: 12, color: 'var(--status-warning)', marginTop: 6, fontWeight: 500 }}>Production changes require explicit approval.</div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginTop: 6 }}>Runbook RB-018 · Policy PRD-SAFE-02</div>
           </div>
         </div>
       </div>
     </div>
   );
-};
+}

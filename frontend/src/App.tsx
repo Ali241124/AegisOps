@@ -1,530 +1,253 @@
-import React, { useState, useEffect } from 'react';
-import { LiveConsole } from './LiveConsole';
-import { InfrastructureScreen } from './screens/InfrastructureScreen';
-import { IncidentsScreen } from './screens/IncidentsScreen';
-import { InvestigationScreen } from './screens/InvestigationScreen';
-import { ChaosScreen } from './screens/ChaosScreen';
-import { MLMonitoringScreen } from './screens/MLMonitoringScreen';
-import { GenericScreen } from './screens/GenericScreen';
+import { useState } from 'react';
+import './index.css';
 
-interface NavItem {
-  key: string;
-  label: string;
-  icon: string;
-  badge?: number;
-}
+// Screen imports
+import DashboardScreen from './screens/DashboardScreen';
+import InfrastructureScreen from './screens/InfrastructureScreen';
+import ServicesScreen from './screens/ServicesScreen';
+import IncidentsScreen from './screens/IncidentsScreen';
+import LogsTracesScreen from './screens/LogsTracesScreen';
+import AIInvestigationScreen from './screens/AIInvestigationScreen';
+import AgentControlScreen from './screens/AgentControlScreen';
+import IncidentIntelligenceScreen from './screens/IncidentIntelligenceScreen';
+import RemediationCenterScreen from './screens/RemediationCenterScreen';
+import AutomationPoliciesScreen from './screens/AutomationPoliciesScreen';
+import ApprovalQueueScreen from './screens/ApprovalQueueScreen';
+import MLOpsScreen from './screens/MLOpsScreen';
+import LLMOpsScreen from './screens/LLMOpsScreen';
+import DataPipelinesScreen from './screens/DataPipelinesScreen';
+import ChaosEngineeringScreen from './screens/ChaosEngineeringScreen';
+import ExperimentsScreen from './screens/ExperimentsScreen';
+import IntegrationsScreen from './screens/IntegrationsScreen';
+import AuditSecurityScreen from './screens/AuditSecurityScreen';
+import SettingsScreen from './screens/SettingsScreen';
+import LoginScreen from './screens/LoginScreen';
 
-const NAV_ITEMS: NavItem[] = [
-  { key: 'overview',          label: 'Operations Overview',       icon: 'dashboard' },
-  { key: 'infrastructure',    label: 'Infrastructure Monitoring', icon: 'dns' },
-  { key: 'incidents',         label: 'Incident Management',       icon: 'crisis_alert', badge: 3 },
-  { key: 'investigation',     label: 'AI Investigation',          icon: 'manage_search' },
-  { key: 'orchestration',     label: 'Multi-Agent Orchestration', icon: 'hub' },
-  { key: 'remediation',       label: 'Autonomous Remediation',    icon: 'healing' },
-  { key: 'ml_monitoring',     label: 'ML Model Monitoring',       icon: 'model_training' },
-  { key: 'llm_observability', label: 'LLM Observability',         icon: 'psychology' },
-  { key: 'pipeline',          label: 'Data Pipeline Monitoring',  icon: 'schema' },
-  { key: 'chaos',             label: 'Chaos Engineering',         icon: 'bolt' },
-  { key: 'memory',            label: 'Incident Intelligence & Mem.', icon: 'memory' },
-  { key: 'experiments',       label: 'Experiments & Evaluation',  icon: 'science' },
-  { key: 'audit_security',    label: 'Audit Logs & Security',     icon: 'receipt_long' },
-  { key: 'integrations',      label: 'Integrations Center',       icon: 'extension' },
-  { key: 'settings',          label: 'Settings & Configuration',  icon: 'settings' },
+type Screen =
+  | 'dashboard' | 'infrastructure' | 'services' | 'incidents' | 'logs'
+  | 'ai-investigation' | 'agent-control' | 'incident-intelligence'
+  | 'remediation' | 'automation-policies' | 'approval-queue'
+  | 'mlops' | 'llmops' | 'data-pipelines'
+  | 'chaos' | 'experiments'
+  | 'integrations' | 'audit' | 'settings' | 'login';
+
+const NAV = [
+  { section: 'OVERVIEW', items: [
+    { id: 'dashboard' as Screen, label: 'Dashboard', icon: 'grid' },
+  ]},
+  { section: 'OBSERVABILITY', items: [
+    { id: 'infrastructure' as Screen, label: 'Infrastructure', icon: 'server' },
+    { id: 'services' as Screen, label: 'Services', icon: 'layers' },
+    { id: 'incidents' as Screen, label: 'Incidents', icon: 'triangle', badge: 3 },
+    { id: 'logs' as Screen, label: 'Logs & Traces', icon: 'list' },
+  ]},
+  { section: 'INTELLIGENCE', items: [
+    { id: 'ai-investigation' as Screen, label: 'AI Investigation', icon: 'search' },
+    { id: 'agent-control' as Screen, label: 'Agent Control Center', icon: 'cpu' },
+    { id: 'incident-intelligence' as Screen, label: 'Incident Intelligence', icon: 'bookmark' },
+  ]},
+  { section: 'AUTOMATION', items: [
+    { id: 'remediation' as Screen, label: 'Remediation Center', icon: 'shield' },
+    { id: 'automation-policies' as Screen, label: 'Automation Policies', icon: 'sliders' },
+    { id: 'approval-queue' as Screen, label: 'Approval Queue', icon: 'check-circle' },
+  ]},
+  { section: 'AI OPERATIONS', items: [
+    { id: 'mlops' as Screen, label: 'MLOps', icon: 'activity' },
+    { id: 'llmops' as Screen, label: 'LLMOps', icon: 'diamond' },
+    { id: 'data-pipelines' as Screen, label: 'Data Pipelines', icon: 'git-branch' },
+  ]},
+  { section: 'TESTING', items: [
+    { id: 'chaos' as Screen, label: 'Chaos Engineering', icon: 'zap' },
+    { id: 'experiments' as Screen, label: 'Experiments & Evaluation', icon: 'bar-chart' },
+  ]},
+  { section: 'ADMINISTRATION', items: [
+    { id: 'integrations' as Screen, label: 'Integrations', icon: 'link' },
+    { id: 'audit' as Screen, label: 'Audit & Security', icon: 'lock' },
+    { id: 'settings' as Screen, label: 'Settings', icon: 'settings' },
+  ]},
 ];
 
-export const App: React.FC = () => {
-  const [activeKey, setActiveKey] = useState<string>(() => {
-    const hash = window.location.hash.replace('#/', '').replace('#', '');
-    return NAV_ITEMS.some(n => n.key === hash) ? hash : 'overview';
-  });
-  const [collapsed, setCollapsed] = useState<boolean>(false);
+const BREADCRUMB: Partial<Record<Screen, string>> = {
+  dashboard: 'Executive overview',
+  infrastructure: 'Infrastructure monitoring',
+  services: 'Services',
+  incidents: 'Incident management',
+  logs: 'Logs & Traces',
+  'ai-investigation': 'AI investigation',
+  'agent-control': 'Agent control center',
+  'incident-intelligence': 'Incident intelligence',
+  remediation: 'Remediation center',
+  'automation-policies': 'Automation policies',
+  'approval-queue': 'Approval queue',
+  mlops: 'MLOps monitoring',
+  llmops: 'LLMOps monitoring',
+  'data-pipelines': 'Data pipelines',
+  chaos: 'Chaos engineering',
+  experiments: 'Experiments & evaluation',
+  integrations: 'Integrations',
+  audit: 'Audit & security',
+  settings: 'Settings',
+};
 
-  useEffect(() => {
-    window.location.hash = `#/${activeKey}`;
-  }, [activeKey]);
-
-  useEffect(() => {
-    const onHash = () => {
-      const h = window.location.hash.replace('#/', '').replace('#', '');
-      if (NAV_ITEMS.some(n => n.key === h) && h !== activeKey) {
-        setActiveKey(h);
-      }
-    };
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, [activeKey]);
-
-  const activeNav = NAV_ITEMS.find(n => n.key === activeKey) || NAV_ITEMS[0];
-
-  const renderContent = () => {
-    switch (activeKey) {
-      case 'overview':
-        return <LiveConsole />;
-      case 'infrastructure':
-        return <InfrastructureScreen />;
-      case 'incidents':
-        return <IncidentsScreen />;
-      case 'investigation':
-        return <InvestigationScreen />;
-      case 'chaos':
-        return <ChaosScreen />;
-      case 'ml_monitoring':
-        return <MLMonitoringScreen />;
-      case 'orchestration':
-        return (
-          <GenericScreen
-            title="Multi-Agent Orchestration"
-            subtitle="DAG execution graphs, consensus protocols, and inter-agent communication channels."
-            badge="Supervisory DAG Active"
-            icon="hub"
-            metric1={{ label: "Active Agents", value: "8 Agents", note: "1 Supervisor, 7 Workers" }}
-            metric2={{ label: "Consensus Latency", value: "32ms", note: "p99 Agreement Time" }}
-            metric3={{ label: "DAG Execution Status", value: "HEALTHY", note: "Zero Stalled Nodes" }}
-            records={[
-              { id: "DAG-01", col1: "Anomaly Detector Agent", col2: "Prometheus Stream", col3: "3.0s tick", status: "ONLINE" },
-              { id: "DAG-02", col1: "Root Cause Diagnosis", col2: "Trace Graph", col3: "12ms inference", status: "ONLINE" },
-              { id: "DAG-03", col1: "Policy Verifier Agent", col2: "Safety Boundary", col3: "Deterministic", status: "ONLINE" },
-              { id: "DAG-04", col1: "Remediation Exec", col2: "Kube / Model API", col3: "Rollback capability", status: "IDLE" },
-            ]}
-          />
-        );
-      case 'remediation':
-        return (
-          <GenericScreen
-            title="Autonomous Remediation & Self-Healing"
-            subtitle="Closed-loop verification, dry-run simulations, and bounded safety rollbacks."
-            badge="Remediation Supervisor"
-            icon="healing"
-            metric1={{ label: "Total Autonomous Actions", value: "48 Actions", note: "Last 24 Hours" }}
-            metric2={{ label: "Verification Pass Rate", value: "100%", note: "Post-remediation check" }}
-            metric3={{ label: "Rollback Triggers", value: "0 Failures", note: "Safety threshold 100%" }}
-            records={[
-              { id: "REM-89", col1: "Revert Model Checkpoint to v2.3.9", col2: "ML Recommendation", col3: "Drift detected", status: "VERIFIED" },
-              { id: "REM-88", col1: "Scale inference replicas 3 -> 6", col2: "Compute Pool", col3: "Latency spike 840ms", status: "VERIFIED" },
-              { id: "REM-87", col1: "Terminate 12 zombie DB connections", col2: "PostgreSQL Pool", col3: "Pool saturation 94%", status: "VERIFIED" },
-            ]}
-          />
-        );
-      case 'llm_observability':
-        return (
-          <GenericScreen
-            title="LLM Observability & Multi-Provider Router"
-            subtitle="Token budget accounting, semantic caching, provider fallback latency, and prompt eval."
-            badge="LLM Gateway Active"
-            icon="psychology"
-            metric1={{ label: "Active Fallback", value: "Multi-Provider", note: "Gemini / Claude / Local" }}
-            metric2={{ label: "Token Consumption", value: "142.8k Tokens", note: "Cached rate 41.2%" }}
-            metric3={{ label: "LLM Error Rate", value: "0.00%", note: "Automatic circuit breaker" }}
-            records={[
-              { id: "LLM-401", col1: "Root-cause synthesis prompt", col2: "Primary Router", col3: "410 tokens / 320ms", status: "SUCCESS" },
-              { id: "LLM-402", col1: "Policy validation assertion", col2: "Fast-path Local", col3: "120 tokens / 45ms", status: "SUCCESS" },
-              { id: "LLM-403", col1: "Incident summary generation", col2: "Markdown Export", col3: "620 tokens / 480ms", status: "SUCCESS" },
-            ]}
-          />
-        );
-      case 'pipeline':
-        return (
-          <GenericScreen
-            title="Data Pipeline & Streaming Telemetry"
-            subtitle="Kafka consumer lag, feature store synchronization, batch extraction SLAs."
-            badge="Pipeline Engine"
-            icon="schema"
-            metric1={{ label: "Streaming Ingestion", value: "24.5k msg/s", note: "Kafka partition 0..7" }}
-            metric2={{ label: "Consumer Group Lag", value: "12 records", note: "Real-time sync" }}
-            metric3={{ label: "SLA Adherence", value: "99.98%", note: "Zero dropped batches" }}
-            records={[
-              { id: "PIPE-10", col1: "User interaction feature ingest", col2: "Kafka -> Feast", col3: "1.2ms lag", status: "HEALTHY" },
-              { id: "PIPE-11", col1: "Embedding vector indexer", col2: "Qdrant / PGVector", col3: "Batch 500", status: "HEALTHY" },
-            ]}
-          />
-        );
-      case 'memory':
-        return (
-          <GenericScreen
-            title="Incident Intelligence & Associative Memory"
-            subtitle="Historical failure pattern retrieval, vector embeddings of prior post-mortems, and runbooks."
-            badge="Vector Memory DB"
-            icon="memory"
-            metric1={{ label: "Stored Runbooks", value: "312 Vectors", note: "Cosine index" }}
-            metric2={{ label: "Similarity Search", value: "4.2ms", note: "Top-k match time" }}
-            metric3={{ label: "Memory Retrieval Acc", value: "94.6%", note: "Exact failure match" }}
-            records={[
-              { id: "MEM-01", col1: "Recommendation Service Latency Pattern", col2: "High Affinity Match", col3: "Score: 0.94", status: "MATCHED" },
-              { id: "MEM-02", col1: "Database Connection Pool Saturation", col2: "Postgres Runbook #4", col3: "Score: 0.88", status: "MATCHED" },
-            ]}
-          />
-        );
-      case 'experiments':
-        return (
-          <GenericScreen
-            title="Experiments & Autonomous Evaluation"
-            subtitle="Shadow evaluations, canary deployments, and benchmark comparisons against human on-call."
-            badge="Canary Runner"
-            icon="science"
-            metric1={{ label: "Active Canary", value: "Canary-A (5%)", note: "Traffic slice" }}
-            metric2={{ label: "MTTR Benchmark", value: "0.37s vs 32m", note: "98.8% improvement" }}
-            metric3={{ label: "Hypothesis Accuracy", value: "96.4%", note: "Ground-truth verified" }}
-            records={[
-              { id: "EXP-01", col1: "Shadow Model Inference Comparison", col2: "v2.4.1 vs v2.4.2", col3: "Latency delta -14%", status: "RUNNING" },
-              { id: "EXP-02", col1: "Autoscale Reaction Benchmark", col2: "Step 3 -> 6", col3: "1.2s total reaction", status: "PASSED" },
-            ]}
-          />
-        );
-      case 'audit_security':
-        return (
-          <GenericScreen
-            title="Audit Logs & Cryptographic Security"
-            subtitle="Immutable actor logs, RBAC enforcement records, and remediation signature verification."
-            badge="Security Subsystem"
-            icon="receipt_long"
-            metric1={{ label: "Signed Operations", value: "1,248 Records", note: "HMAC / SHA-256 verified" }}
-            metric2={{ label: "RBAC Rejections", value: "0 Violations", note: "Strict token policy" }}
-            metric3={{ label: "Audit Hash Chain", value: "VALID", note: "No tampering detected" }}
-            records={[
-              { id: "SEC-901", col1: "JWT Bearer Token Issue: Admin", col2: "RBAC: admin", col3: "IP: 127.0.0.1", status: "AUTHORIZED" },
-              { id: "SEC-902", col1: "Autonomous Remediation Executed", col2: "Agent: Supervisor", col3: "Target: Model v2.3.9", status: "SIGNED" },
-            ]}
-          />
-        );
-      case 'integrations':
-        return (
-          <GenericScreen
-            title="Integrations & Webhook Subsystems"
-            subtitle="Prometheus, Slack, PagerDuty, OpenTelemetry, Alertmanager, and cloud telemetry connect."
-            badge="Connected Ecosystem"
-            icon="extension"
-            metric1={{ label: "Connected Sinks", value: "6 Endpoints", note: "Alertmanager / Slack / K8s" }}
-            metric2={{ label: "Telemetry Ingress", value: "4.8k req/sec", note: "OpenTelemetry OTLP" }}
-            metric3={{ label: "Webhook Reliability", value: "100%", note: "Retry backoff enabled" }}
-            records={[
-              { id: "INT-01", col1: "Prometheus Metric Scraper", col2: "HTTP /metrics", col3: "15s interval", status: "CONNECTED" },
-              { id: "INT-02", col1: "PagerDuty Emergency Webhook", col2: "HTTPS Webhook", col3: "Latency 80ms", status: "CONNECTED" },
-              { id: "INT-03", col1: "Slack Operational Channel", col2: "#aegis-alerts", col3: "Bot token active", status: "CONNECTED" },
-            ]}
-          />
-        );
-      case 'settings':
-        return (
-          <GenericScreen
-            title="Settings & Platform Configuration"
-            subtitle="Autonomous loops, sensitivity thresholds, telemetry retention, and API endpoints."
-            badge="Configuration Engine"
-            icon="settings"
-            metric1={{ label: "Evaluation Frequency", value: "3.0 Seconds", note: "Autonomous daemon tick" }}
-            metric2={{ label: "Remediation Mode", value: "Full Autonomous", note: "Safety dry-run enabled" }}
-            metric3={{ label: "Database Engine", value: "PostgreSQL / SQLite", note: "Connected & Migration OK" }}
-            records={[
-              { id: "CFG-01", col1: "TARGET_MODEL_URL", col2: "http://localhost:8001", col3: "In-process fallback OK", status: "CONFIGURED" },
-              { id: "CFG-02", col1: "ALERT_WEBHOOK_URL", col2: "Optional configured", col3: "HTTP POST payload", status: "CONFIGURED" },
-            ]}
-          />
-        );
-      default:
-        return <LiveConsole />;
-    }
+function NavIcon({ name }: { name: string }) {
+  const icons: Record<string, string> = {
+    grid: 'M3 3h7v7H3V3zm11 0h7v7h-7V3zM3 14h7v7H3v-7zm11 0h7v7h-7v-7z',
+    server: 'M2 3h20v6H2V3zm0 12h20v6H2v-6zm18-9h2v3h-2V6zm0 12h2v3h-2v-3zM2 9v6',
+    layers: 'M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5',
+    triangle: 'M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z',
+    list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+    search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zm10 2l-5.3-5.3',
+    cpu: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 6a4 4 0 1 1 0 8 4 4 0 0 1 0-8z',
+    bookmark: 'M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z',
+    shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
+    sliders: 'M4 21v-7m0-4V3M12 21V12m0-4V3M20 21v-9m0-4V3M1 14h6m5-5h6m3 5h6',
+    'check-circle': 'M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4L12 14.01l-3-3',
+    activity: 'M22 12h-4l-3 9L9 3l-3 9H2',
+    diamond: 'M12 2l9 10-9 10L3 12 12 2z',
+    'git-branch': 'M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9',
+    zap: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z',
+    'bar-chart': 'M12 20V10M18 20V4M6 20v-6',
+    link: 'M15 7h3a5 5 0 0 1 0 10h-3m-6 0H6A5 5 0 0 1 6 7h3M8 12h8',
+    lock: 'M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zM7 11V7a5 5 0 0 1 10 0v4',
+    settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+    menu: 'M3 12h18M3 6h18M3 18h18',
+    bell: 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0',
+    user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   };
+  const d = icons[name] || icons['grid'];
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" style={{ width: 15, height: 15, flexShrink: 0 }}>
+      <path d={d} />
+    </svg>
+  );
+}
+
+function renderContent(screen: Screen, setScreen: (s: Screen) => void) {
+  switch (screen) {
+    case 'dashboard': return <DashboardScreen onNavigate={setScreen} />;
+    case 'infrastructure': return <InfrastructureScreen />;
+    case 'services': return <ServicesScreen />;
+    case 'incidents': return <IncidentsScreen />;
+    case 'logs': return <LogsTracesScreen />;
+    case 'ai-investigation': return <AIInvestigationScreen />;
+    case 'agent-control': return <AgentControlScreen />;
+    case 'incident-intelligence': return <IncidentIntelligenceScreen />;
+    case 'remediation': return <RemediationCenterScreen />;
+    case 'automation-policies': return <AutomationPoliciesScreen />;
+    case 'approval-queue': return <ApprovalQueueScreen />;
+    case 'mlops': return <MLOpsScreen />;
+    case 'llmops': return <LLMOpsScreen />;
+    case 'data-pipelines': return <DataPipelinesScreen />;
+    case 'chaos': return <ChaosEngineeringScreen />;
+    case 'experiments': return <ExperimentsScreen />;
+    case 'integrations': return <IntegrationsScreen />;
+    case 'audit': return <AuditSecurityScreen />;
+    case 'settings': return <SettingsScreen />;
+    default: return <DashboardScreen onNavigate={setScreen} />;
+  }
+}
+
+export default function App() {
+  const [screen, setScreen] = useState<Screen>('dashboard');
+  const [loggedIn, setLoggedIn] = useState(false);
+
+  if (!loggedIn) {
+    return <LoginScreen onLogin={() => setLoggedIn(true)} />;
+  }
 
   return (
-    <div
-      className="flex h-screen w-screen overflow-hidden"
-      style={{
-        background: '#F8FAFC',
-        color: '#0F172A',
-        fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, sans-serif'
-      }}
-    >
-      {/* ── Spatial Liquid Glass Sidebar ── */}
-      <aside
-        style={{
-          width: collapsed ? '64px' : '240px',
-          minWidth: collapsed ? '64px' : '240px',
-          background: 'rgba(255, 255, 255, 0.82)',
-          backdropFilter: 'blur(24px) saturate(190%)',
-          WebkitBackdropFilter: 'blur(24px) saturate(190%)',
-          borderRight: '1px solid rgba(226, 232, 240, 0.8)',
-          boxShadow: '4px 0 24px rgba(15, 23, 42, 0.04)',
-          display: 'flex',
-          flexDirection: 'column',
-          transition: 'width 200ms cubic-bezier(0.16, 1, 0.3, 1), min-width 200ms cubic-bezier(0.16, 1, 0.3, 1)',
-          zIndex: 30,
-        }}
-      >
-        {/* Brand header */}
-        <div
-          style={{
-            height: '52px',
-            padding: '0 14px',
-            borderBottom: '1px solid rgba(226, 232, 240, 0.8)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: collapsed ? 'center' : 'space-between',
-            background: 'rgba(255, 255, 255, 0.5)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-            <div
-              style={{
-                width: 30,
-                height: 30,
-                borderRadius: 6,
-                background: '#FFFFFF',
-                border: '1px solid rgba(226, 232, 240, 0.9)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                overflow: 'hidden',
-                flexShrink: 0,
-                boxShadow: '0 2px 8px rgba(15, 23, 42, 0.06)',
-              }}
-            >
-              <img src="/logo.jpg" alt="AegisOps" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </div>
-            {!collapsed && (
-              <div style={{ minWidth: 0, overflow: 'hidden' }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: '#0F172A', letterSpacing: '-0.3px', lineHeight: 1.2 }}>AegisOps</div>
-                <div style={{ fontSize: 10, color: '#64748B', fontFamily: '"IBM Plex Mono", monospace' }}>REACT // 1.0.0</div>
-              </div>
-            )}
+    <div className="app-shell" style={{ flexDirection: 'column' }}>
+      {/* Top Bar */}
+      <div className="topbar">
+        <div className="topbar-logo">
+          <div className="topbar-logo-icon">A</div>
+          <div>
+            <div>AegisOps</div>
+            <div className="topbar-logo-sub">ML_ACI // 1.0.0</div>
           </div>
-          <button
-            type="button"
-            onClick={() => setCollapsed(!collapsed)}
-            aria-label="Toggle navigation panel"
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              color: '#64748B',
-              padding: '4px',
-              borderRadius: '6px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 150ms ease',
-            }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = '#0284C7'; (e.currentTarget as HTMLElement).style.background = 'rgba(2, 132, 199, 0.08)'; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = '#64748B'; (e.currentTarget as HTMLElement).style.background = 'transparent'; }}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
-              {collapsed ? 'chevron_right' : 'dock_to_left'}
-            </span>
-          </button>
+        </div>
+        <div style={{ width: 1, height: 24, background: 'var(--border-subtle)', flexShrink: 0 }} />
+        <button className="btn-ghost btn-sm" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 8px' }}>
+          <NavIcon name="menu" />
+        </button>
+        <div className="topbar-breadcrumb">
+          <span>Workspace</span>
+          <span>/</span>
+          <span className="current">{BREADCRUMB[screen] ?? screen}</span>
+        </div>
+        <div className="topbar-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 13, height: 13 }}>
+            <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.3-4.3" />
+          </svg>
+          <span>Search anything...</span>
+          <kbd>Ctrl K</kbd>
+        </div>
+        <div className="topbar-env">
+          <span className="dot dot-status dot-green" />
+          <span style={{ fontSize: 12, fontWeight: 500 }}>Production</span>
+          <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>↓</span>
+        </div>
+        <div className="topbar-status">
+          <span className="dot dot-status dot-green" />
+          <span>All systems observed</span>
+        </div>
+        <div className="topbar-actions">
+          <div className="topbar-icon-btn">
+            <NavIcon name="bell" />
+          </div>
+          <div
+            className="topbar-avatar"
+            onClick={() => setScreen('settings')}
+            title="Settings"
+          >JD</div>
+        </div>
+      </div>
+
+      {/* Body */}
+      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+        {/* Sidebar */}
+        <div className="sidebar">
+          <div className="sidebar-workspace">
+            <span>⬡ Acme Engineering</span>
+            <span style={{ fontSize: 11 }}>∨</span>
+          </div>
+          {NAV.map(group => (
+            <div key={group.section}>
+              <div className="sidebar-category">{group.section}</div>
+              {group.items.map(item => (
+                <div
+                  key={item.id}
+                  className={`sidebar-item${screen === item.id ? ' active' : ''}`}
+                  onClick={() => setScreen(item.id)}
+                >
+                  <NavIcon name={item.icon} />
+                  <span>{item.label}</span>
+                  {item.badge ? <span className="badge" style={{ marginLeft: 'auto', background: 'var(--status-critical)', color: '#fff', fontSize: 10, fontWeight: 600, borderRadius: 10, padding: '1px 6px' }}>{item.badge}</span> : null}
+                </div>
+              ))}
+            </div>
+          ))}
+          <div style={{ marginTop: 'auto', borderTop: '1px solid var(--border-subtle)', padding: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', color: 'var(--text-secondary)', fontSize: 12 }}>
+              <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: '#000' }}>JD</div>
+              <div>
+                <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>Jamie Davis</div>
+                <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Workspace admin</div>
+              </div>
+            </div>
+            <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--text-secondary)', cursor: 'pointer' }}>
+              <span>❓ Help & documentation</span>
+            </div>
+          </div>
         </div>
 
-        {/* Environment Selector */}
-        {!collapsed ? (
-          <div style={{ padding: '10px 10px 4px' }}>
-            <div
-              style={{
-                background: 'rgba(255, 255, 255, 0.9)',
-                border: '1px solid rgba(226, 232, 240, 0.9)',
-                boxShadow: '0 1px 3px rgba(15, 23, 42, 0.03)',
-                borderRadius: 6,
-                padding: '6px 10px',
-                fontSize: 11,
-                color: '#475569',
-                fontFamily: '"IBM Plex Mono", monospace',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', background: '#16A34A', boxShadow: '0 0 6px rgba(22, 163, 74, 0.4)' }} />
-                <span style={{ fontWeight: 600 }}>prod-us-east-1</span>
-              </div>
-              <span style={{ fontSize: 10, color: '#16A34A', fontWeight: 600 }}>ONLINE</span>
-            </div>
-          </div>
-        ) : (
-          <div style={{ padding: '8px 0', display: 'flex', justifyContent: 'center' }}>
-            <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: '#16A34A', boxShadow: '0 0 6px rgba(22, 163, 74, 0.5)' }} title="prod-us-east-1 online" />
-          </div>
-        )}
-
-        {/* Primary navigation list */}
-        <nav style={{ flex: 1, overflowY: 'auto', padding: '8px 8px' }}>
-          {NAV_ITEMS.map((item) => {
-            const isActive = activeKey === item.key;
-            return (
-              <button
-                key={item.key}
-                onClick={() => setActiveKey(item.key)}
-                title={collapsed ? item.label : undefined}
-                className="spatial-nav-item"
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 9,
-                  padding: collapsed ? '9px 0' : '7px 10px',
-                  justifyContent: collapsed ? 'center' : 'flex-start',
-                  borderRadius: 6,
-                  border: isActive ? '1px solid rgba(2, 132, 199, 0.35)' : '1px solid transparent',
-                  cursor: 'pointer',
-                  background: isActive ? 'rgba(2, 132, 199, 0.08)' : 'transparent',
-                  color: isActive ? '#0284C7' : '#475569',
-                  boxShadow: isActive ? '0 2px 8px rgba(2, 132, 199, 0.08), inset 0 1px 1px #FFFFFF' : 'none',
-                  fontSize: 12,
-                  fontWeight: isActive ? 600 : 500,
-                  textAlign: 'left',
-                  marginBottom: 3,
-                }}
-                onMouseEnter={(e) => {
-                  if (!isActive) {
-                    (e.currentTarget as HTMLElement).style.background = 'rgba(241, 245, 249, 0.8)';
-                    (e.currentTarget as HTMLElement).style.color = '#0F172A';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!isActive) {
-                    (e.currentTarget as HTMLElement).style.background = 'transparent';
-                    (e.currentTarget as HTMLElement).style.color = '#475569';
-                  }
-                }}
-              >
-                <span
-                  className="material-symbols-outlined"
-                  style={{
-                    fontSize: 18,
-                    flexShrink: 0,
-                    fontVariationSettings: isActive ? "'FILL' 1" : "'FILL' 0",
-                    color: isActive ? '#0284C7' : '#94A3B8',
-                  }}
-                >
-                  {item.icon}
-                </span>
-                {!collapsed && (
-                  <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {item.label}
-                  </span>
-                )}
-                {!collapsed && item.badge && (
-                  <span
-                    style={{
-                      background: 'rgba(220, 38, 38, 0.1)',
-                      border: '1px solid rgba(220, 38, 38, 0.3)',
-                      color: '#DC2626',
-                      fontSize: 10,
-                      fontWeight: 700,
-                      padding: '1px 6px',
-                      borderRadius: 4,
-                      lineHeight: '14px',
-                      fontFamily: '"IBM Plex Mono", monospace'
-                    }}
-                  >
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-      </aside>
-
-      {/* ── Main Workspace ── */}
-      <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', background: 'transparent' }}>
-        {/* Top Operational Bar (Liquid Glassmorphism) */}
-        <header
-          className="liquid-shimmer-border"
-          style={{
-            height: '52px',
-            borderBottom: '1px solid rgba(226, 232, 240, 0.8)',
-            background: 'rgba(255, 255, 255, 0.78)',
-            backdropFilter: 'blur(24px) saturate(190%)',
-            WebkitBackdropFilter: 'blur(24px) saturate(190%)',
-            boxShadow: '0 4px 20px rgba(15, 23, 42, 0.03)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0 24px',
-            flexShrink: 0,
-            zIndex: 20,
-          }}
-        >
-          {/* Breadcrumb Hierarchy */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: 13 }}>
-            <span style={{ color: '#64748B', fontWeight: 500 }}>AegisOps</span>
-            <span style={{ color: '#CBD5E1' }}>/</span>
-            <span style={{ color: '#0F172A', fontWeight: 700 }}>{activeNav.label}</span>
-          </div>
-
-          {/* Quick Technical Actions */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                background: 'rgba(255, 255, 255, 0.85)',
-                border: '1px solid rgba(226, 232, 240, 0.9)',
-                boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
-                borderRadius: '6px',
-                padding: '5px 12px',
-                fontSize: 12,
-                color: '#64748B',
-              }}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: 15, color: '#94A3B8' }}>
-                search
-              </span>
-              <span>Search incidents, logs, models...</span>
-              <kbd style={{ fontSize: 10, background: '#F1F5F9', border: '1px solid #CBD5E1', padding: '1px 5px', borderRadius: 3, color: '#475569', fontFamily: '"IBM Plex Mono", monospace', fontWeight: 600 }}>
-                Ctrl+K
-              </kbd>
-            </div>
-
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '5px 10px',
-                borderRadius: '6px',
-                background: 'rgba(255, 255, 255, 0.85)',
-                border: '1px solid rgba(226, 232, 240, 0.9)',
-                boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
-                color: '#475569',
-                fontSize: 11,
-                fontFamily: '"IBM Plex Mono", monospace',
-                fontWeight: 600,
-              }}
-            >
-              <span>WINDOW: 1H</span>
-            </div>
-
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '5px 10px',
-                borderRadius: '6px',
-                background: 'rgba(22, 163, 74, 0.08)',
-                border: '1px solid rgba(22, 163, 74, 0.3)',
-                boxShadow: '0 2px 6px rgba(22, 163, 74, 0.08)',
-                color: '#16A34A',
-                fontSize: 11,
-                fontFamily: '"IBM Plex Mono", monospace',
-                fontWeight: 700,
-              }}
-            >
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#16A34A', display: 'inline-block', boxShadow: '0 0 6px rgba(22, 163, 74, 0.5)' }} />
-              SLO 99.98%
-            </div>
-          </div>
-        </header>
-
-        {/* Dynamic Screen Viewport */}
-        <div style={{ flex: 1, overflow: 'auto', height: '100%', background: 'transparent', padding: '24px' }}>
-          <div key={activeKey} className="view-enter h-full">
-            {renderContent()}
+        {/* Main */}
+        <div className="main-wrapper">
+          <div className="main-content">
+            {renderContent(screen, setScreen)}
           </div>
         </div>
       </div>
     </div>
   );
-};
-
-export default App;
+}

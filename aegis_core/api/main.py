@@ -623,6 +623,52 @@ def chat_with_copilot(req: CopilotChatRequest):
         "context_matched": result["context_matched"]
     }
 
+# ----------------- Settings & Platform Configuration Endpoints ----------------- #
+
+class UpdateSettingsPayload(BaseModel):
+    target_model_url: Optional[str] = None
+    target_api_url: Optional[str] = None
+    target_chatbot_url: Optional[str] = None
+    alert_webhook_url: Optional[str] = None
+    enable_autonomous: Optional[bool] = None
+
+@app.get("/api/v1/settings/config")
+def get_platform_settings():
+    """Returns dynamic runtime configuration including monitored URLs."""
+    return runtime_settings.to_dict()
+
+@app.post("/api/v1/settings/config")
+def update_platform_settings(payload: UpdateSettingsPayload):
+    """Updates monitored target URLs and platform settings dynamically."""
+    runtime_settings.update(
+        target_model_url=payload.target_model_url,
+        target_api_url=payload.target_api_url,
+        target_chatbot_url=payload.target_chatbot_url,
+        alert_webhook_url=payload.alert_webhook_url,
+        enable_autonomous=payload.enable_autonomous
+    )
+    # Update orchestrator/daemon targets in memory
+    if payload.target_model_url:
+        settings.TARGET_MODEL_URL = payload.target_model_url
+        fleet_verifier.fleet_registry[0]["url"] = payload.target_model_url
+    if payload.target_chatbot_url:
+        settings.TARGET_CHATBOT_URL = payload.target_chatbot_url
+        fleet_verifier.fleet_registry[1]["url"] = payload.target_chatbot_url
+    if payload.target_api_url:
+        settings.TARGET_API_URL = payload.target_api_url
+
+    audit_logger.log_event(
+        event_type="SETTINGS_UPDATED",
+        actor="Operator:Console",
+        action="update_monitored_urls",
+        status="SUCCESS",
+        details=payload.dict(exclude_none=True)
+    )
+    return {
+        "status": "settings_saved",
+        "current": runtime_settings.to_dict()
+    }
+
 # ----------------- Cross-Model & Fleet Regression Verification ----------------- #
 
 from aegis_core.verification.cross_model_verifier import CrossModelFleetVerifier

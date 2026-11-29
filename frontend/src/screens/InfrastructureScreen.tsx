@@ -1,128 +1,164 @@
-import React, { useState } from 'react';
-
-export const InfrastructureScreen: React.FC = () => {
-  const [filter, setFilter] = useState<'all' | 'critical' | 'warning' | 'healthy'>('all');
-
+// Infrastructure Monitoring - Screen 02
+export default function InfrastructureScreen() {
   const services = [
-    { name: 'Recommendation Service (v2.4.1)', domain: 'ML Inference', cpu: '78.2%', ram: '84.1%', latency: '840ms', status: 'CRITICAL', uptime: '99.12%' },
-    { name: 'FastAPI Edge Gateway', domain: 'Networking', cpu: '34.5%', ram: '42.0%', latency: '14ms', status: 'HEALTHY', uptime: '99.99%' },
-    { name: 'PostgreSQL Primary (v16.1)', domain: 'Storage & DB', cpu: '56.0%', ram: '68.4%', latency: '8ms', status: 'HEALTHY', uptime: '99.98%' },
-    { name: 'Redis Cache Cluster', domain: 'In-Memory DB', cpu: '22.1%', ram: '45.3%', latency: '1.2ms', status: 'HEALTHY', uptime: '99.99%' },
-    { name: 'Feature Store Daemon', domain: 'Data Pipeline', cpu: '64.8%', ram: '71.2%', latency: '120ms', status: 'WARNING', uptime: '99.85%' },
-    { name: 'Kafka Ingestion Broker', domain: 'Streaming', cpu: '48.9%', ram: '55.0%', latency: '22ms', status: 'HEALTHY', uptime: '99.95%' },
+    { name: 'payment-api', type: 'Kubernetes service', env: 'PROD', status: 'Degraded', cpu: '78%', mem: '82%', lat: '842ms', checked: '3s ago', statusColor: 'var(--status-critical)' },
+    { name: 'auth-service', type: 'Kubernetes service', env: 'PROD', status: 'Healthy', cpu: '32%', mem: '48%', lat: '46ms', checked: '3s ago', statusColor: 'var(--status-success)' },
+    { name: 'postgres-primary', type: 'PostgreSQL', env: 'PROD', status: 'Degraded', cpu: '67%', mem: '89%', lat: '218ms', checked: '3s ago', statusColor: 'var(--status-critical)' },
+    { name: 'event-stream', type: 'Kafka consumer', env: 'PROD', status: 'Warning', cpu: '54%', mem: '63%', lat: '164ms', checked: '3s ago', statusColor: 'var(--status-warning)' },
+    { name: 'fraud-detector', type: 'ML inference', env: 'PROD', status: 'Healthy', cpu: '42%', mem: '68%', lat: '92ms', checked: '3s ago', statusColor: 'var(--status-success)' },
+    { name: 'checkout-web', type: 'Web application', env: 'PROD', status: 'Healthy', cpu: '23%', mem: '41%', lat: '61ms', checked: '3s ago', statusColor: 'var(--status-success)' },
   ];
 
-  const filtered = services.filter(s => {
-    if (filter === 'all') return true;
-    return s.status.toLowerCase() === filter;
-  });
+  function MiniSparkline({ color }: { color: string }) {
+    const pts = Array.from({ length: 12 }, (_, i) => ({ x: i * 17, y: 30 + Math.sin(i * 0.8) * 15 }));
+    const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ');
+    return (
+      <svg viewBox="0 0 190 60" style={{ width: '100%', height: 50 }}>
+        <path d={d} fill="none" stroke={color} strokeWidth="1.5" />
+      </svg>
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-6 max-w-7xl mx-auto w-full text-slate-800">
-      {/* Infrastructure Observability Header */}
-      <div className="liquid-glass rounded-xl p-6 border border-white/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 live-pulse-badge" />
-            <span className="font-mono text-xs text-emerald-700 font-bold uppercase tracking-wider">Cluster Status: Synchronized</span>
-          </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Infrastructure Observability</h1>
-          <p className="text-xs text-slate-500 mt-1">Real-time compute, memory saturation, container health, and connection telemetry.</p>
+    <div>
+      <div className="page-header">
+        <div className="page-header-left">
+          <h1>Infrastructure monitoring</h1>
+          <p>Real-time visibility across your infrastructure and dependencies.</p>
         </div>
-        <div className="flex items-center gap-2">
-          {(['all', 'healthy', 'warning', 'critical'] as const).map(f => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold uppercase cursor-pointer transition-all ${
-                filter === f
-                  ? 'bg-sky-600 text-white shadow-sm'
-                  : 'bg-white/80 hover:bg-slate-100 border border-slate-200 text-slate-600'
-              }`}
-            >
-              {f}
-            </button>
-          ))}
+        <div className="page-header-right">
+          <span className="demo-badge">DEMO DATA</span>
         </div>
       </div>
 
-      {/* Bento Telemetry Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div className="spatial-card liquid-glass rounded-xl p-5 border border-white/80">
-          <div className="text-xs text-slate-500 font-mono font-bold uppercase">Compute Load (Cluster)</div>
-          <div className="text-2xl font-extrabold font-mono text-slate-900 mt-2">61.4% Avg</div>
-          <div className="text-[11px] text-slate-500 mt-3 flex items-center justify-between font-mono border-t border-slate-100 pt-3">
-            <span>Peak Core</span>
-            <span className="text-rose-600 font-bold">Node-03 (92.4%)</span>
+      {/* Stats */}
+      <div className="stat-grid stat-grid-4" style={{ gridTemplateColumns: 'repeat(7,1fr)' }}>
+        {[
+          { label: 'CPU utilization', val: '42%', col: 'val-white' },
+          { label: 'Memory', val: '68%', col: 'val-white' },
+          { label: 'Disk usage', val: '54%', col: 'val-white' },
+          { label: 'Network', val: '1.8 GB/s', col: 'val-cyan' },
+          { label: 'API latency', val: '128 ms', col: 'val-green' },
+          { label: 'Error rate', val: '2.4%', col: 'val-red' },
+          { label: 'DB connections', val: '198 / 200', col: 'val-red' },
+        ].map(s => (
+          <div key={s.label} className="stat-card">
+            <div className="stat-label">{s.label}</div>
+            <div className={`stat-value ${s.col}`} style={{ fontSize: 20 }}>{s.val}</div>
           </div>
-        </div>
-
-        <div className="spatial-card liquid-glass rounded-xl p-5 border border-white/80">
-          <div className="text-xs text-slate-500 font-mono font-bold uppercase">Memory Allocation</div>
-          <div className="text-2xl font-extrabold font-mono text-slate-900 mt-2">72.8% RAM</div>
-          <div className="text-[11px] text-slate-500 mt-3 flex items-center justify-between font-mono border-t border-slate-100 pt-3">
-            <span>Buffer Free</span>
-            <span className="text-emerald-600 font-bold">34.2 GB Available</span>
-          </div>
-        </div>
-
-        <div className="spatial-card liquid-glass rounded-xl p-5 border border-white/80">
-          <div className="text-xs text-slate-500 font-mono font-bold uppercase">Network I/O & Sockets</div>
-          <div className="text-2xl font-extrabold font-mono text-sky-700 mt-2">1.42 Gbps</div>
-          <div className="text-[11px] text-slate-500 mt-3 flex items-center justify-between font-mono border-t border-slate-100 pt-3">
-            <span>Open Connections</span>
-            <span className="text-slate-700 font-bold">148 / 200 Max</span>
-          </div>
-        </div>
+        ))}
       </div>
 
-      {/* Services Table */}
-      <div className="liquid-glass rounded-xl p-6 border border-white/80 shadow-lg">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-sm font-bold text-slate-900 tracking-wide uppercase font-mono">Service Fleet Status</h2>
-          <span className="text-xs font-mono text-slate-500">{filtered.length} active instances</span>
-        </div>
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white/95">
-          <table className="w-full text-left text-xs border-collapse">
+      {/* Charts */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16, margin: '16px 0' }}>
+        {[
+          { title: 'Compute resources', sub: 'CPU 42% · Memory 68%', color: 'var(--accent-cyan)' },
+          { title: 'Traffic & request volume', sub: '12.8k req/min · 1.8 GB/s', color: 'var(--status-success)' },
+          { title: 'API response latency', sub: 'p50 128 ms · p99 842 ms', color: 'var(--status-warning)' },
+        ].map(c => (
+          <div key={c.title} className="card">
+            <div className="card-header">
+              <span className="card-title" style={{ fontSize: 14, color: 'var(--text-primary)', fontWeight: 600 }}>{c.title}</span>
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{c.sub}</div>
+            <MiniSparkline color={c.color} />
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+              <span>08:45</span><span>09:15</span><span>09:45 UTC</span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Service inventory + detail */}
+      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 16 }}>
+        <div className="card">
+          <div className="card-header">
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)' }}>Service inventory</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>18 services · 3 require attention</div>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input className="search-input" placeholder="Search services..." style={{ width: 160 }} />
+              <select className="select-input"><option>All types ↓</option></select>
+            </div>
+          </div>
+          <table className="data-table">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/80 text-slate-600 font-mono font-semibold uppercase">
-                <th className="py-3 px-4">Service Instance</th>
-                <th className="py-3 px-4">Type</th>
-                <th className="py-3 px-4">CPU</th>
-                <th className="py-3 px-4">Memory</th>
-                <th className="py-3 px-4">p95 Latency</th>
-                <th className="py-3 px-4">Uptime</th>
-                <th className="py-3 px-4">Status</th>
+              <tr>
+                <th>Service / type</th>
+                <th>Env.</th>
+                <th>Status</th>
+                <th>CPU</th>
+                <th>Memory</th>
+                <th>Latency</th>
+                <th>Checked</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 font-mono">
-              {filtered.map((s, idx) => (
-                <tr key={idx} className="hover:bg-sky-50/40 transition-colors">
-                  <td className="py-3 px-4 font-bold text-slate-800 font-sans">{s.name}</td>
-                  <td className="py-3 px-4 text-slate-500">{s.domain}</td>
-                  <td className="py-3 px-4 text-slate-700">{s.cpu}</td>
-                  <td className="py-3 px-4 text-slate-700">{s.ram}</td>
-                  <td className="py-3 px-4 text-sky-700 font-bold">{s.latency}</td>
-                  <td className="py-3 px-4 text-slate-500">{s.uptime}</td>
-                  <td className="py-3 px-4">
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        s.status === 'CRITICAL'
-                          ? 'bg-rose-100 text-rose-700 border border-rose-200'
-                          : s.status === 'WARNING'
-                          ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                          : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                      }`}
-                    >
-                      {s.status}
-                    </span>
+            <tbody>
+              {services.map(s => (
+                <tr key={s.name}>
+                  <td>
+                    <div className="mono">{s.name}</div>
+                    <div className="sub">{s.type}</div>
                   </td>
+                  <td><span style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>{s.env}</span></td>
+                  <td><span style={{ color: s.statusColor, fontWeight: 500, fontSize: 12 }}>● {s.status}</span></td>
+                  <td><span style={{ fontSize: 12 }}>{s.cpu}</span></td>
+                  <td><span style={{ fontSize: 12 }}>{s.mem}</span></td>
+                  <td><span style={{ fontSize: 12, fontFamily: 'var(--font-mono)' }}>{s.lat}</span></td>
+                  <td><span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{s.checked}</span></td>
                 </tr>
               ))}
             </tbody>
           </table>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, fontSize: 11, color: 'var(--text-muted)' }}>
+            <span>Showing 6 of 18 services</span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {['←', '1', '2', '3', '→'].map(p => (
+                <button key={p} style={{ background: p === '1' ? 'var(--accent-cyan-dim)' : 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 4, padding: '2px 8px', cursor: 'pointer', color: p === '1' ? 'var(--accent-cyan)' : 'var(--text-muted)', fontSize: 11 }}>{p}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Detail panel */}
+        <div className="card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <code style={{ fontSize: 15, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)', fontWeight: 600 }}>payment-api</code>
+            <span className="badge badge-critical">Degraded</span>
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>Kubernetes · prod-eu-west-1 · v2.8.1</div>
+          <div style={{ display: 'flex', gap: 16, margin: '12px 0 8px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 8 }}>
+            {['Overview', 'Metrics', 'Logs', 'Dependencies'].map((t, i) => (
+              <span key={t} style={{ fontSize: 12, cursor: 'pointer', color: i === 0 ? 'var(--accent-cyan)' : 'var(--text-muted)', borderBottom: i === 0 ? '1px solid var(--accent-cyan)' : 'none', paddingBottom: 4 }}>{t}</span>
+            ))}
+          </div>
+          <div className="inline-label" style={{ marginBottom: 8 }}>HEALTH HISTORY</div>
+          <div style={{ display: 'flex', gap: 2, height: 20 }}>
+            {Array.from({ length: 40 }, (_, i) => (
+              <div key={i} style={{ flex: 1, background: i > 34 ? 'var(--status-critical)' : 'var(--status-success)', borderRadius: 1, opacity: 0.9 }} />
+            ))}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginTop: 4 }}>
+            <span>1 hour ago</span><span>Now</span>
+          </div>
+          <div style={{ marginTop: 14 }}>
+            <div className="inline-label" style={{ marginBottom: 8 }}>LATEST EVENT</div>
+            <div style={{ fontSize: 12, fontFamily: 'var(--font-mono)', color: 'var(--status-critical)' }}>09:41:12 Connection pool saturated</div>
+            <div style={{ fontSize: 12, fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginTop: 4 }}>09:38:45 Deployment v2.8.1 completed</div>
+          </div>
+          <div style={{ marginTop: 14 }}>
+            <div className="inline-label" style={{ marginBottom: 8 }}>DEPENDENCIES</div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <span className="badge badge-critical">postgres-primary</span>
+              <span className="badge badge-neutral">redis-cache</span>
+            </div>
+          </div>
+          <div style={{ marginTop: 14 }}>
+            <button className="btn btn-ghost btn-sm" style={{ color: 'var(--accent-cyan)', fontSize: 12 }}>Open incident INC-2026-0042 →</button>
+          </div>
         </div>
       </div>
     </div>
   );
-};
+}
