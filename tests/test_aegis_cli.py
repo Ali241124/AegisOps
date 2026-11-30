@@ -27,7 +27,8 @@ def test_aegis_shell_incidents_command(capsys):
     assert "Total Recorded Incidents" in captured
 
 def test_aegis_shell_chaos_and_traces_command(capsys):
-    client = AegisAPIClient()
+    # Use invalid host to force in-process TestClient fallback (fast, no external deps)
+    client = AegisAPIClient(base_url="http://invalid-host:9999")
     shell = AegisShell(client)
     shell.do_chaos("drift")
     captured = capsys.readouterr().out
@@ -39,7 +40,8 @@ def test_aegis_shell_chaos_and_traces_command(capsys):
     assert "Recent Recorded Distributed Spans" in trace_output
 
 def test_aegis_shell_benchmark_command(capsys):
-    client = AegisAPIClient()
+    # Use invalid host to force in-process TestClient fallback (fast, no external deps)
+    client = AegisAPIClient(base_url="http://invalid-host:9999")
     shell = AegisShell(client)
     shell.do_benchmark("")
     captured = capsys.readouterr().out
