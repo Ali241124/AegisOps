@@ -11,16 +11,18 @@ from aegis_core.anomaly_detection.engine import AnomalyDetector
 from aegis_core.agents.orchestrator import IncidentSupervisorOrchestrator
 from aegis_core.core.schema import IncidentRecord, IncidentStatus
 from aegis_core.core.config import settings
+from aegis_core.change_tracking.tracker import ChangeTracker
 
 class AutonomousMonitoringDaemon:
     def __init__(self, orchestrator: IncidentSupervisorOrchestrator, poll_interval_sec: float = 3.0):
         self.orchestrator = orchestrator
         self.detector = AnomalyDetector()
+        self.change_tracker = ChangeTracker()
         self.poll_interval_sec = poll_interval_sec
         self.is_running = False
         self._thread = None
         self.incident_history: List[IncidentRecord] = []
-        
+
         # Registry of targets to observe
         self.targets = [
             {"name": "recommendation-service", "url": settings.TARGET_MODEL_URL},
@@ -44,6 +46,10 @@ class AutonomousMonitoringDaemon:
     def poll_once(self) -> List[IncidentRecord]:
         """Performs a single evaluation pass over all targets and self-heals detected issues."""
         new_incidents = []
+
+        # Check for recent changes
+        recent_changes = self.change_tracker.get_recent_changes(minutes=30)
+
         for target in self.targets:
             metrics = self._fetch_metrics(target["url"])
             if not metrics:
@@ -52,6 +58,10 @@ class AutonomousMonitoringDaemon:
             # Detect potential anomaly
             incident_candidate = self.detector.analyze_metrics(target["name"], metrics)
             if incident_candidate:
+                # Correlate with recent changes
+                correlated_changes = self._correlate_changes(incident_candidate, recent_changes)
+                incident_candidate.evidence["correlated_changes"] = correlated_changes
+
                 # Orchestrate closed-loop diagnosis, safety check, remediation, and verification
                 processed = self.orchestrator.process_incident(incident_candidate)
                 self.incident_history.append(processed)
@@ -84,3 +94,18 @@ class AutonomousMonitoringDaemon:
             pass
 
         return {}
+
+    def _correlate_changes(self, incident: IncidentRecord, changes: List[ChangeRecord]) -> List[Dict[str, Any]]:
+        """Correlates an incident with recent changes."""
+        correlated = []
+        for change in changes:
+            if change.type in ['deployment', 'config_change', 'db_migration']:
+                # Check if change affects the incident's target service
+                if 'service' in change.details and change.details['service'] == incident.target_service:
+                    correlated.append({
+                        'type': change.type,
+                        'timestamp': change.timestamp,
+                        'details': change.details,
+                        'source': change.source
+                    })
+        return correlated

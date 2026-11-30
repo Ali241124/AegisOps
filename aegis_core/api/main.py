@@ -20,9 +20,14 @@ from chaos.runner import ChaosScenarioRunner
 from aegis_core.telemetry.live_hub import live_hub
 from aegis_core.telemetry.traffic_pump import traffic_pump
 from aegis_core.llm.client import LLMClient as _LLMClient
+from aegis_core.dependencies.graph import ServiceDependencyGraph
 
 # Initialize Database Schema (module-level so TestClient also initializes DB)
 init_db()
+
+# Initialize Dependency Graph
+dependency_graph = ServiceDependencyGraph()
+
 
 # WebSocket Connection Manager for Real-Time Event Streaming
 class ConnectionManager:
@@ -121,6 +126,217 @@ def health_check():
         "autonomous_daemon_running": monitoring_daemon.is_running,
         "database_connected": True
     }
+
+# ================== Service Dependency Graph Endpoints ================== #
+
+from aegis_core.dependencies.graph import ServiceNode, DependencyEdge, DependencyType, ServiceStatus
+from aegis_core.dependencies.discovery import DependencyDiscovery
+from aegis_core.dependencies.analyzer import FailurePropagationAnalyzer
+from aegis_core.dependencies.health import DependencyHealthScorer
+
+# Initialize discovery, analyzer, and health scorer
+discovery = DependencyDiscovery(dependency_graph)
+analyzer = FailurePropagationAnalyzer(dependency_graph)
+health_scorer = DependencyHealthScorer(dependency_graph)
+
+class NodeRequest(BaseModel):
+    id: str
+    name: str
+    namespace: str = "default"
+    version: str = "unknown"
+    metadata: dict = {}
+    status: str = "unknown"
+    health_score: float = 1.0
+    endpoints: list = []
+    tags: dict = {}
+
+class EdgeRequest(BaseModel):
+    source_id: str
+    target_id: str
+    dependency_type: str = "inferred"
+    weight: float = 1.0
+    is_critical: bool = True
+    metadata: dict = {}
+
+class ImpactRequest(BaseModel):
+    failed_node_id: str
+
+@app.get("/api/v1/dependency-graph")
+def get_dependency_graph():
+    """Get full dependency graph for visualization."""
+    return dependency_graph.to_dict()
+
+@app.get("/api/v1/dependency-graph/nodes")
+def get_graph_nodes():
+    """Get all nodes in the dependency graph."""
+    return {"nodes": [n.__dict__ for n in dependency_graph.get_all_nodes()]}
+
+@app.post("/api/v1/dependency-graph/nodes")
+def add_graph_node(node: NodeRequest):
+    """Add a service node to the dependency graph."""
+    svc_node = ServiceNode(
+        id=node.id,
+        name=node.name,
+        namespace=node.namespace,
+        version=node.version,
+        metadata=node.metadata,
+        status=ServiceStatus(node.status),
+        health_score=node.health_score,
+        endpoints=node.endpoints,
+        tags=node.tags,
+    )
+    dependency_graph.add_node(svc_node)
+    return {"status": "added", "node_id": node.id}
+
+@app.get("/api/v1/dependency-graph/nodes/{node_id}")
+def get_graph_node(node_id: str):
+    """Get a specific node from the dependency graph."""
+    node = dependency_graph.get_node(node_id)
+    if not node:
+        raise HTTPException(status_code=404, detail=f"Node {node_id} not found")
+    return node.__dict__
+
+@app.put("/api/v1/dependency-graph/nodes/{node_id}/status")
+def update_graph_node_status(node_id: str, status: str, health_score: float = None):
+    """Update node health status."""
+    try:
+        svc_status = ServiceStatus(status)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"Invalid status: {status}")
+
+    success = dependency_graph.update_node_status(node_id, svc_status, health_score)
+    if not success:
+        raise HTTPException(status_code=404, detail=f"Node {node_id} not found")
+    return {"status": "updated", "node_id": node_id}
+
+@app.post("/api/v1/dependency-graph/edges")
+def add_graph_edge(edge: EdgeRequest):
+    """Add a dependency edge to the graph."""
+    try:
+        dep_type = DependencyType(edge.dependency_type)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"Invalid dependency type: {edge.dependency_type}")
+
+    dep_edge = DependencyEdge(
+        source_id=edge.source_id,
+        target_id=edge.target_id,
+        dependency_type=dep_type,
+        weight=edge.weight,
+        is_critical=edge.is_critical,
+        metadata=edge.metadata,
+    )
+    dependency_graph.add_edge(dep_edge)
+    return {"status": "added", "source": edge.source_id, "target": edge.target_id}
+
+@app.get("/api/v1/dependency-graph/impact")
+def get_failure_impact(failed_node_id: str):
+    """Analyze failure propagation impact for a given node."""
+    impact = analyzer.analyze_failure(failed_node_id)
+    return impact
+
+@app.get("/api/v1/dependency-graph/impact/detailed")
+def get_detailed_impact(failed_node_id: str):
+    """Get detailed impact analysis including paths."""
+    return dependency_graph.get_impacted_services(failed_node_id)
+
+@app.get("/api/v1/dependency-graph/health")
+def get_all_health_scores():
+    """Get health scores for all services."""
+    return health_scorer.update_all_scores()
+
+@app.get("/api/v1/dependency-graph/health/{node_id}")
+def get_node_health(node_id: str):
+    """Get health score for a specific service."""
+    score = health_scorer.calculate_health(node_id)
+    node = dependency_graph.get_node(node_id)
+    return {
+        "node_id": node_id,
+        "health_score": score,
+        "status": node.status.value if node else "unknown",
+    }
+
+@app.post("/api/v1/dependency-graph/discover")
+async def run_dependency_discovery():
+    """Run automatic dependency discovery from all registered sources."""
+    discovered = await discovery.discover_all()
+    applied = discovery.apply_discovered(discovered)
+    return {
+        "discovered": len(discovered),
+        "applied": applied,
+        "dependencies": [
+            {
+                "source": d.source_service,
+                "target": d.target_service,
+                "type": d.dependency_type.value,
+                "confidence": d.confidence,
+            }
+            for d in discovered
+        ]
+    }
+
+@app.post("/api/v1/dependency-graph/discover/start")
+async def start_continuous_discovery(interval_seconds: int = 300):
+    """Start continuous background dependency discovery."""
+    await discovery.start_continuous_discovery(interval_seconds)
+    return {"status": "started", "interval_seconds": interval_seconds}
+
+@app.post("/api/v1/dependency-graph/discover/stop")
+async def stop_continuous_discovery():
+    """Stop continuous background dependency discovery."""
+    await discovery.stop_continuous_discovery()
+    return {"status": "stopped"}
+
+@app.get("/api/v1/dependency-graph/downstream/{node_id}")
+def get_downstream_services(node_id: str, max_depth: int = 10):
+    """Get all downstream services that depend on this node."""
+    downstream = dependency_graph.get_downstream_services(node_id, max_depth)
+    return {"node_id": node_id, "downstream": list(downstream), "count": len(downstream)}
+
+@app.get("/api/v1/dependency-graph/upstream/{node_id}")
+def get_upstream_services(node_id: str, max_depth: int = 10):
+    """Get all upstream services this node depends on."""
+    upstream = dependency_graph.get_upstream_services(node_id, max_depth)
+    return {"node_id": node_id, "upstream": list(upstream), "count": len(upstream)}
+
+@app.get("/api/v1/dependency-graph/critical-path")
+def get_critical_path(source: str, target: str):
+    """Get the most critical path between two services."""
+    path = dependency_graph.get_critical_path(source, target)
+    return {"source": source, "target": target, "path": path}
+
+@app.get("/api/v1/dependency-graph/stats")
+def get_graph_stats():
+    """Get graph statistics."""
+    data = dependency_graph.to_dict()
+    return data["stats"]
+
+@app.post("/api/v1/dependency-graph/export")
+def export_graph():
+    """Export the full graph as JSON."""
+    return dependency_graph.to_dict()
+
+@app.get("/api/v1/dependency-graph/export/file")
+def export_graph_file():
+    """Export graph to file and return path."""
+    import tempfile
+    import json
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        json.dump(dependency_graph.to_dict(), f, indent=2)
+        return {"file_path": f.name}
+
+@app.post("/api/v1/dependency-graph/import")
+def import_graph(data: dict):
+    """Import graph from JSON data."""
+    global dependency_graph
+    dependency_graph = ServiceDependencyGraph.from_dict(data)
+    return {"status": "imported", "stats": dependency_graph.to_dict()["stats"]}
+
+@app.post("/api/v1/dependency-graph/clear")
+def clear_graph():
+    """Clear all nodes and edges from the graph."""
+    global dependency_graph
+    dependency_graph = ServiceDependencyGraph()
+    return {"status": "cleared"}
 
 @app.get("/metrics")
 def prometheus_metrics():

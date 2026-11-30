@@ -23,6 +23,7 @@ import IntegrationsScreen from './screens/IntegrationsScreen';
 import AuditSecurityScreen from './screens/AuditSecurityScreen';
 import SettingsScreen from './screens/SettingsScreen';
 import LoginScreen from './screens/LoginScreen';
+import DependencyGraphScreen from './screens/DependencyGraphScreen';
 
 export type Screen =
   | 'dashboard' | 'infrastructure' | 'services' | 'incidents' | 'logs'
@@ -30,7 +31,8 @@ export type Screen =
   | 'remediation' | 'automation-policies' | 'approval-queue'
   | 'mlops' | 'llmops' | 'data-pipelines'
   | 'chaos' | 'experiments'
-  | 'integrations' | 'audit' | 'settings' | 'login';
+  | 'integrations' | 'audit' | 'settings' | 'login'
+  | 'dependency-graph';
 
 const NAV = [
   { section: 'OVERVIEW', items: [
@@ -65,6 +67,7 @@ const NAV = [
     { id: 'integrations' as Screen, label: 'Integrations', icon: 'link' },
     { id: 'audit' as Screen, label: 'Audit & Security', icon: 'lock' },
     { id: 'settings' as Screen, label: 'Settings', icon: 'settings' },
+    { id: 'dependency-graph' as Screen, label: 'Dependency Graph', icon: 'git-branch' },
   ]},
 ];
 
@@ -88,6 +91,7 @@ const BREADCRUMB: Partial<Record<Screen, string>> = {
   integrations: 'Integrations',
   audit: 'Audit & security',
   settings: 'Settings',
+  'dependency-graph': 'Service Dependency Graph',
 };
 
 function NavIcon({ name }: { name: string }) {
@@ -143,6 +147,7 @@ function renderContent(screen: Screen, setScreen: (s: Screen) => void) {
     case 'integrations': return <IntegrationsScreen />;
     case 'audit': return <AuditSecurityScreen />;
     case 'settings': return <SettingsScreen onNavigate={setScreen} />;
+    case 'dependency-graph': return <DependencyGraphScreen />;
     default: return <DashboardScreen onNavigate={setScreen} />;
   }
 }
