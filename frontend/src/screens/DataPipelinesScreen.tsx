@@ -14,10 +14,17 @@ export default function DataPipelinesScreen() {
   const [retrying, setRetrying] = useState(false);
   const [retrySuccess, setRetrySuccess] = useState(false);
 
+  const stages = [
+    { name: 'Source Ingest', status: 'done', time: '14s' },
+    { name: 'Kafka Buffer', status: 'done', time: '8s' },
+    { name: 'Spark ETL Transform', status: 'failed', time: '1m 42s (Failed)' },
+    { name: 'Feature Store Write', status: 'pending', time: '–' },
+  ];
+
   useEffect(() => {
-    api.getDataPipelines().then(res => {
+    api.getDataPipelines().then((res: any) => {
       if (res && res.pipelines && res.pipelines.length > 0) {
-        setPipelines(res.pipelines.map(p => ({
+        setPipelines(res.pipelines.map((p: any) => ({
           ...p,
           statusColor: p.status === 'Failed' ? 'var(--status-critical)' : 'var(--status-success)'
         })));
@@ -71,7 +78,7 @@ export default function DataPipelinesScreen() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '16px 0', overflowX: 'auto' }}>
-          {stages.map((st, i) => (
+          {stages.map((st: { name: string; status: string; time: string }, i: number) => (
             <div key={st.name} style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1 }}>
               <div style={{
                 flex: 1,
