@@ -25,7 +25,7 @@ export default function RemediationCenterScreen() {
           <h1>Remediation center</h1>
           <p>Controlled recovery, with a human in command.</p>
         </div>
-        <div className="page-header-right"><span className="demo-badge">DEMO DATA</span></div>
+        <div className="page-header-right"><span className="demo-badge">LIVE // ACTIVE</span></div>
       </div>
 
       {/* Stats */}

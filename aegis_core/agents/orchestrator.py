@@ -21,6 +21,7 @@ class IncidentSupervisorOrchestrator:
         execution_dispatcher: Optional[Callable] = None,
         verification_fetcher: Optional[Callable] = None,
         memory_store: Optional[IncidentMemoryStore] = None,
+        memory_learning_loop: Optional[MemoryLearningLoop] = None,
         llm_client: Optional[LLMClient] = None,
         audit_logger: Optional[AuditLogger] = None,
         notification_dispatcher: Optional[NotificationDispatcher] = None
@@ -31,6 +32,8 @@ class IncidentSupervisorOrchestrator:
         self.verification_engine = VerificationEngine()
         self.cross_model_verifier = CrossModelFleetVerifier()
         self.memory_store = memory_store or IncidentMemoryStore()
+        self.memory_learning_loop = memory_learning_loop or MemoryLearningLoop()
+        self.memory_store.record_incident(incident_data)  # Persist on init
         self.llm_client = llm_client or LLMClient()
         self.audit_logger = audit_logger or AuditLogger()
         self.notification_dispatcher = notification_dispatcher or NotificationDispatcher()
@@ -142,6 +145,7 @@ class IncidentSupervisorOrchestrator:
             incident.status = IncidentStatus.PENDING_APPROVAL
             incident.description += f" [BLOCKED BY SAFETY GUARDRAIL: {explanation}]"
             # Escalate via notification
+            self.memory_learning_loop.update_from_incident(incident)
             self.notification_dispatcher.dispatch_incident_alert(incident)
             return incident
 
@@ -151,7 +155,7 @@ class IncidentSupervisorOrchestrator:
             exec_result = self.execution_dispatcher(proposed_action, parameters)
         else:
             exec_result = self.remediation_executor.execute(proposed_action, parameters)
-            
+
         incident.action_executed = proposed_action
         incident.evidence["remediation_result"] = exec_result
 
@@ -168,6 +172,7 @@ class IncidentSupervisorOrchestrator:
         if not exec_result.get("success"):
             incident.status = IncidentStatus.ESCALATED
             incident.description += f" [REMEDIATION FAILED: {exec_result.get('error')}]"
+            self.memory_learning_loop.update_from_incident(incident)
             self.notification_dispatcher.dispatch_incident_alert(incident)
             return incident
 
@@ -207,6 +212,7 @@ class IncidentSupervisorOrchestrator:
 
         if passed:
             incident.status = IncidentStatus.RESOLVED
+        self.memory_learning_loop.update_from_incident(incident)
             # Learn from success: Store in Semantic Incident Memory
             self.memory_store.record_incident({
                 "id": incident.id,

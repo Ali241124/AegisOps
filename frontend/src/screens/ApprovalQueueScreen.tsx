@@ -1,5 +1,6 @@
 // Approval Queue Screen
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { api } from '../api';
 
 export default function ApprovalQueueScreen() {
   const [items, setItems] = useState([
@@ -7,7 +8,29 @@ export default function ApprovalQueueScreen() {
     { id: 'APR-0041', inc: 'INC-2026-0041', action: 'Switch fraud-detector to fallback v3.1', risk: 'Low (18/100)', requester: 'ML Diagnosis Agent', status: 'Pending' },
   ]);
 
-  const handleDecision = (id: string, status: string) => {
+  useEffect(() => {
+    api.getIncidents().then(res => {
+      if (res && res.incidents) {
+        const pending = res.incidents.filter((inc: any) => inc.status === 'PENDING_APPROVAL');
+        if (pending.length > 0) {
+          setItems(pending.map((inc: any, idx: number) => ({
+            id: `APR-00${43 + idx}`,
+            inc: inc.id,
+            action: inc.remediation_plan?.proposed_action || 'Execute safety-verified remediation',
+            risk: inc.evidence?.safety_evaluation?.risk_level || 'Medium (42/100)',
+            requester: 'SafetyGatekeeper',
+            status: 'Pending'
+          })));
+        }
+      }
+    });
+  }, []);
+
+  const handleDecision = async (id: string, status: string) => {
+    const item = items.find(it => it.id === id);
+    if (item && item.inc) {
+      await api.approveAction(item.inc, status === 'Approved' ? 'approve' : 'reject');
+    }
     setItems(prev => prev.map(it => it.id === id ? { ...it, status } : it));
   };
 
@@ -18,7 +41,7 @@ export default function ApprovalQueueScreen() {
           <h1>Approval queue</h1>
           <p>Human-in-the-loop sign-off for production actions.</p>
         </div>
-        <div className="page-header-right"><span className="demo-badge">DEMO DATA</span></div>
+        <div className="page-header-right"><span className="demo-badge">LIVE // ACTIVE</span></div>
       </div>
 
       <div className="card">

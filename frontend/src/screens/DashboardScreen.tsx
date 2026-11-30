@@ -53,7 +53,7 @@ export default function DashboardScreen({ onNavigate }: { onNavigate?: (s: any) 
           <p>Wednesday, May 20, 2026 · 09:42 UTC &nbsp;/ &nbsp;Your operational picture.</p>
         </div>
         <div className="page-header-right">
-          <span className="demo-badge">DEMO DATA</span>
+          <span className="demo-badge">LIVE // ACTIVE</span>
           <select className="select-input" value={windowRange} onChange={e => setWindowRange(e.target.value)} style={{ fontSize: 12, padding: '4px 24px 4px 10px' }}>
             <option>Last 24 hours</option>
             <option>Last 7 days</option>

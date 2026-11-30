@@ -1,21 +1,33 @@
 // Incident Management - Screen 03
-import { useState } from 'react';
-
-const INCIDENTS = [
-  { id: 'INC-2026-0042', title: 'Database Connection Pool Exhaustion', sev: 'Critical', svc: 'payment-api', detected: '09:41:12', agent: 'Investigation', status: 'Investigating', resolution: '–', sevColor: 'var(--status-critical)' },
-  { id: 'INC-2026-0041', title: 'Elevated inference latency', sev: 'Warning', svc: 'fraud-detector', detected: '09:32:04', agent: 'ML Diagnosis', status: 'Diagnosed', resolution: '–', sevColor: 'var(--status-warning)' },
-  { id: 'INC-2026-0040', title: 'Consumer lag above threshold', sev: 'Warning', svc: 'event-stream', detected: '09:18:36', agent: 'Investigation', status: 'Investigating', resolution: '–', sevColor: 'var(--status-warning)' },
-  { id: 'INC-2026-0039', title: 'High pod restart count', sev: 'Medium', svc: 'auth-service', detected: '08:56:10', agent: 'Verification', status: 'Resolved', resolution: '3m 24s', sevColor: 'var(--status-success)' },
-  { id: 'INC-2026-0038', title: 'Cache miss rate anomaly', sev: 'Low', svc: 'redis-cache', detected: '08:21:44', agent: 'Verification', status: 'Resolved', resolution: '2m 18s', sevColor: 'var(--status-success)' },
-];
+import { useState, useEffect } from 'react';
+import { api } from '../api';
 
 export default function IncidentsScreen({ onNavigate }: { onNavigate?: (s: any) => void }) {
+  const [incidents, setIncidents] = useState<any[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [sevFilter, setSevFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
 
-  const filtered = INCIDENTS.filter(inc =>
+  useEffect(() => {
+    api.getIncidents().then(res => {
+      if (res && res.incidents) {
+        setIncidents(res.incidents.map((inc: any) => ({
+            id: inc.id,
+            title: inc.title || 'Incident Detail',
+            sev: inc.severity,
+            svc: inc.domain,
+            detected: inc.created_at || 'Recently',
+            agent: 'Supervisor',
+            status: inc.status,
+            resolution: inc.verification_passed ? 'Verified' : 'Pending',
+            sevColor: inc.severity === 'Critical' ? 'var(--status-critical)' : 'var(--status-warning)'
+        })));
+      }
+    });
+  }, []);
+
+  const filtered = incidents.filter(inc =>
     (sevFilter === 'All' || inc.sev === sevFilter) &&
     (statusFilter === 'All' || inc.status === statusFilter) &&
     (inc.title.toLowerCase().includes(search.toLowerCase()) || inc.id.toLowerCase().includes(search.toLowerCase()) || inc.svc.toLowerCase().includes(search.toLowerCase()))
@@ -29,7 +41,7 @@ export default function IncidentsScreen({ onNavigate }: { onNavigate?: (s: any) 
           <p>Detect, investigate, and resolve with a complete audit trail.</p>
         </div>
         <div className="page-header-right">
-          <span className="demo-badge">DEMO DATA</span>
+          <span className="demo-badge">LIVE // ACTIVE</span>
         </div>
       </div>
 

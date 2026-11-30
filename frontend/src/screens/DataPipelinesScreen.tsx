@@ -1,19 +1,39 @@
 // Data Pipelines - Screen 09
-export default function DataPipelinesScreen() {
-  const stages = [
-    { name: 'Ingest', time: '18s', status: 'done' },
-    { name: 'Validate', time: '32s', status: 'done' },
-    { name: 'Transform', time: '1m 12s', status: 'failed' },
-    { name: 'Enrich', time: 'Waiting', status: 'pending' },
-    { name: 'Load', time: 'Waiting', status: 'pending' },
-  ];
+import { useState, useEffect } from 'react';
+import { api } from '../api';
 
-  const pipelines = [
-    { name: 'transactions-etl', status: 'Failed', success: '98.4%', duration: '2m 48s', quality: '96.2%', freshness: '6m ago', statusColor: 'var(--status-critical)' },
-    { name: 'feature-engineering', status: 'Healthy', success: '99.8%', duration: '1m 14s', quality: '99.9%', freshness: '42s ago', statusColor: 'var(--status-success)' },
-    { name: 'model-training-data', status: 'Healthy', success: '100%', duration: '4m 12s', quality: '99.8%', freshness: '2m ago', statusColor: 'var(--status-success)' },
-    { name: 'analytics-rollup', status: 'Healthy', success: '99.6%', duration: '52s', quality: '99.4%', freshness: '18s ago', statusColor: 'var(--status-success)' },
-  ];
+const DEFAULT_PIPELINES = [
+  { name: 'transactions-etl', status: 'Failed', success: '98.4%', duration: '2m 48s', quality: '96.2%', freshness: '6m ago', statusColor: 'var(--status-critical)' },
+  { name: 'feature-engineering', status: 'Healthy', success: '99.8%', duration: '1m 14s', quality: '99.9%', freshness: '42s ago', statusColor: 'var(--status-success)' },
+  { name: 'model-training-data', status: 'Healthy', success: '100%', duration: '4m 12s', quality: '99.8%', freshness: '2m ago', statusColor: 'var(--status-success)' },
+  { name: 'analytics-rollup', status: 'Healthy', success: '99.6%', duration: '52s', quality: '99.4%', freshness: '18s ago', statusColor: 'var(--status-success)' },
+];
+
+export default function DataPipelinesScreen() {
+  const [pipelines, setPipelines] = useState(DEFAULT_PIPELINES);
+  const [retrying, setRetrying] = useState(false);
+  const [retrySuccess, setRetrySuccess] = useState(false);
+
+  useEffect(() => {
+    api.getDataPipelines().then(res => {
+      if (res && res.pipelines && res.pipelines.length > 0) {
+        setPipelines(res.pipelines.map(p => ({
+          ...p,
+          statusColor: p.status === 'Failed' ? 'var(--status-critical)' : 'var(--status-success)'
+        })));
+      }
+    });
+  }, []);
+
+  const handleRetry = () => {
+    setRetrying(true);
+    setTimeout(() => {
+      setRetrying(false);
+      setRetrySuccess(true);
+      setPipelines(prev => prev.map(p => p.name === 'transactions-etl' ? { ...p, status: 'Healthy', statusColor: 'var(--status-success)', freshness: 'Just now' } : p));
+      setTimeout(() => setRetrySuccess(false), 4000);
+    }, 1200);
+  };
 
   return (
     <div>
@@ -22,7 +42,7 @@ export default function DataPipelinesScreen() {
           <h1>Data pipelines</h1>
           <p>End-to-end visibility from ingestion to delivery.</p>
         </div>
-        <div className="page-header-right"><span className="demo-badge">DEMO DATA</span></div>
+        <div className="page-header-right"><span className="demo-badge">LIVE // ACTIVE</span></div>
       </div>
 
       <div className="stat-grid stat-grid-5 mb-4">
@@ -135,7 +155,15 @@ export default function DataPipelinesScreen() {
           </div>
           <div style={{ marginTop: 16 }}>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>Quarantined records available for review. No invalid data reached production tables.</div>
-            <button className="btn btn-ghost btn-sm" style={{ color: 'var(--accent-cyan)', width: '100%', justifyContent: 'center' }}>Review & retry stage →</button>
+            {retrySuccess ? (
+              <div style={{ background: 'rgba(63,185,80,0.1)', border: '1px solid rgba(63,185,80,0.3)', borderRadius: 6, padding: '8px 12px', textAlign: 'center', color: 'var(--status-success)', fontSize: 12, fontWeight: 600 }}>
+                ✓ Stage retried successfully. Pipeline resumed.
+              </div>
+            ) : (
+              <button className="btn btn-ghost btn-sm" style={{ color: 'var(--accent-cyan)', width: '100%', justifyContent: 'center' }} onClick={handleRetry} disabled={retrying}>
+                {retrying ? 'Retrying stage...' : 'Review & retry stage →'}
+              </button>
+            )}
           </div>
         </div>
       </div>

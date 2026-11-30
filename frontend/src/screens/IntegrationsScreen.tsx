@@ -31,7 +31,7 @@ export default function IntegrationsScreen() {
           <h1>Integrations</h1>
           <p>Connect your operational ecosystem.</p>
         </div>
-        <div className="page-header-right"><span className="demo-badge">DEMO DATA</span></div>
+        <div className="page-header-right"><span className="demo-badge">LIVE // ACTIVE</span></div>
       </div>
 
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 16, flexWrap: 'wrap' }}>

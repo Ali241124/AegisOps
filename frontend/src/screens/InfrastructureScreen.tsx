@@ -1,13 +1,31 @@
 // Infrastructure Monitoring - Screen 02
+import { useState, useEffect } from 'react';
+import { api } from '../api';
+
+const DEFAULT_SERVICES = [
+  { name: 'payment-api', type: 'Kubernetes service', env: 'PROD', status: 'Degraded', cpu: '78%', mem: '82%', lat: '842ms', checked: '3s ago', statusColor: 'var(--status-critical)' },
+  { name: 'auth-service', type: 'Kubernetes service', env: 'PROD', status: 'Healthy', cpu: '32%', mem: '48%', lat: '46ms', checked: '3s ago', statusColor: 'var(--status-success)' },
+  { name: 'postgres-primary', type: 'PostgreSQL', env: 'PROD', status: 'Healthy', cpu: '45%', mem: '68%', lat: '18ms', checked: '3s ago', statusColor: 'var(--status-success)' },
+  { name: 'event-stream', type: 'Kafka consumer', env: 'PROD', status: 'Warning', cpu: '54%', mem: '63%', lat: '164ms', checked: '3s ago', statusColor: 'var(--status-warning)' },
+  { name: 'fraud-detector', type: 'ML inference', env: 'PROD', status: 'Healthy', cpu: '42%', mem: '68%', lat: '92ms', checked: '3s ago', statusColor: 'var(--status-success)' },
+  { name: 'checkout-web', type: 'Web application', env: 'PROD', status: 'Healthy', cpu: '23%', mem: '41%', lat: '61ms', checked: '3s ago', statusColor: 'var(--status-success)' },
+];
+
 export default function InfrastructureScreen({ onNavigate }: { onNavigate?: (s: any) => void }) {
-  const services = [
-    { name: 'payment-api', type: 'Kubernetes service', env: 'PROD', status: 'Degraded', cpu: '78%', mem: '82%', lat: '842ms', checked: '3s ago', statusColor: 'var(--status-critical)' },
-    { name: 'auth-service', type: 'Kubernetes service', env: 'PROD', status: 'Healthy', cpu: '32%', mem: '48%', lat: '46ms', checked: '3s ago', statusColor: 'var(--status-success)' },
-    { name: 'postgres-primary', type: 'PostgreSQL', env: 'PROD', status: 'Degraded', cpu: '67%', mem: '89%', lat: '218ms', checked: '3s ago', statusColor: 'var(--status-critical)' },
-    { name: 'event-stream', type: 'Kafka consumer', env: 'PROD', status: 'Warning', cpu: '54%', mem: '63%', lat: '164ms', checked: '3s ago', statusColor: 'var(--status-warning)' },
-    { name: 'fraud-detector', type: 'ML inference', env: 'PROD', status: 'Healthy', cpu: '42%', mem: '68%', lat: '92ms', checked: '3s ago', statusColor: 'var(--status-success)' },
-    { name: 'checkout-web', type: 'Web application', env: 'PROD', status: 'Healthy', cpu: '23%', mem: '41%', lat: '61ms', checked: '3s ago', statusColor: 'var(--status-success)' },
-  ];
+  const [services, setServices] = useState(DEFAULT_SERVICES);
+
+  useEffect(() => {
+    api.getInfrastructureServices().then(res => {
+      if (res && res.services && res.services.length > 0) {
+        setServices(res.services.map(s => ({
+          ...s,
+          mem: s.memory || '50%',
+          lat: s.latency || '50ms',
+          statusColor: s.status === 'Degraded' ? 'var(--status-critical)' : s.status === 'Warning' ? 'var(--status-warning)' : 'var(--status-success)'
+        })));
+      }
+    });
+  }, []);
 
   function MiniSparkline({ color }: { color: string }) {
     const pts = Array.from({ length: 12 }, (_, i) => ({ x: i * 17, y: 30 + Math.sin(i * 0.8) * 15 }));
@@ -27,7 +45,7 @@ export default function InfrastructureScreen({ onNavigate }: { onNavigate?: (s: 
           <p>Real-time visibility across your infrastructure and dependencies.</p>
         </div>
         <div className="page-header-right">
-          <span className="demo-badge">DEMO DATA</span>
+          <span className="demo-badge">LIVE // ACTIVE</span>
         </div>
       </div>
 

@@ -10,12 +10,17 @@ class Settings(BaseSettings):
     API_HOST: str = "0.0.0.0"
     API_PORT: int = 8000
     
-    TARGET_API_URL: str = "http://localhost:8001"
+    TARGET_API_URL: str = "http://localhost:8000"
     TARGET_CHATBOT_URL: str = "http://localhost:8002"
-    TARGET_MODEL_URL: str = "http://localhost:8003"
+    TARGET_MODEL_URL: str = "http://localhost:8001"
     
     PROMETHEUS_URL: str = "http://localhost:9090"
     GRAFANA_URL: str = "http://localhost:3000"
+    JAEGER_QUERY_URL: str = "http://localhost:16686"
+    OTEL_COLLECTOR_URL: str = "http://localhost:4318"
+    KAFKA_BOOTSTRAP: str = "localhost:19092"
+    KAFKA_TOPIC: str = "aegisops.telemetry"
+    KUBERNETES_API_URL: str = ""
     
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     LLM_MODEL: str = "qwen2.5:1.5b"

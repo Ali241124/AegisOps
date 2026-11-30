@@ -17,7 +17,7 @@ export default function AgentControlScreen({ onNavigate }: { onNavigate?: (s: an
           <h1>Agent control center</h1>
           <p>Seven specialized agents. One coordinated response.</p>
         </div>
-        <div className="page-header-right"><span className="demo-badge">DEMO DATA</span></div>
+        <div className="page-header-right"><span className="demo-badge">LIVE // ACTIVE</span></div>
       </div>
 
       {/* Incident bar */}

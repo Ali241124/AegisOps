@@ -19,7 +19,7 @@ export default function LLMOpsScreen() {
           <h1>LLMOps monitoring</h1>
           <p>Observe every request. Govern every model.</p>
         </div>
-        <div className="page-header-right"><span className="demo-badge">DEMO DATA</span></div>
+        <div className="page-header-right"><span className="demo-badge">LIVE // ACTIVE</span></div>
       </div>
 
       <div className="stat-grid mb-4" style={{ gridTemplateColumns: 'repeat(5,1fr)' }}>

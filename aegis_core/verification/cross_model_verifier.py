@@ -8,6 +8,7 @@ from typing import Dict, Any, List, Optional
 import time
 import requests
 from aegis_core.core.config import settings
+from aegis_core.verification.threshold_manager import ThresholdManager
 
 # In-process fallbacks for development/testing when external HTTP servers are unmounted
 try:
@@ -33,6 +34,7 @@ class CrossModelFleetVerifier:
                 "checks": {
                     "max_drift_delta": 0.35,
                     "max_error_rate": 0.05,
+                    "dynamic_threshold": True,
                 }
             },
             {
@@ -43,28 +45,14 @@ class CrossModelFleetVerifier:
                 "in_process_fn": lambda: chatbot_service.metrics() if chatbot_service else None,
                 "checks": {
                     "max_error_rate": 0.05,
+                    "dynamic_threshold": True,
                 }
             },
             {
-                "id": "model-fraud-detection",
-                "name": "Real-time Fraud Classifier (v1.2)",
-                "domain": "ML_MODEL",
-                "url": "http://localhost:8002",
-                "in_process_fn": lambda: {
-                    "accuracy": 0.992,
-                    "p95_latency_ms": 18.4,
-                    "error_rate": 0.00,
-                    "status": "healthy"
-                },
-                "checks": {
-                    "max_error_rate": 0.02,
-                }
-            },
-            {
-                "id": "fastapi-edge-gateway",
-                "name": "FastAPI Core Edge Gateway",
+                "id": "aegisops-control-plane",
+                "name": "AegisOps Platform API",
                 "domain": "INFRASTRUCTURE",
-                "url": "http://localhost:8000",
+                "url": settings.TARGET_API_URL,
                 "in_process_fn": lambda: {
                     "avg_latency_ms": 12.0,
                     "error_rate": 0.00,
@@ -72,6 +60,7 @@ class CrossModelFleetVerifier:
                 },
                 "checks": {
                     "max_error_rate": 0.02,
+                    "dynamic_threshold": True,
                 }
             }
         ]
@@ -113,7 +102,8 @@ class CrossModelFleetVerifier:
 
             if domain == "ML_MODEL" and "feature_mean" in metrics and "baseline_feature_mean" in metrics:
                 drift = abs(metrics.get("feature_mean", 0.5) - metrics.get("baseline_feature_mean", 0.5))
-                if drift > checks.get("max_drift_delta", 0.35):
+                dynamic_max_drift = ThresholdManager._get_dynamic_threshold(service_id, 'drift')
+                if drift > dynamic_max_drift:
                     passed = False
 
             if not passed:

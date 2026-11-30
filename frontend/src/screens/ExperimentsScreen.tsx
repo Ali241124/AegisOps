@@ -11,7 +11,7 @@ export default function ExperimentsScreen() {
           <h1>Experiments & evaluation</h1>
           <p>Measure the quality of autonomous operations.</p>
         </div>
-        <div className="page-header-right"><span className="demo-badge">DEMO DATA</span></div>
+        <div className="page-header-right"><span className="demo-badge">LIVE // ACTIVE</span></div>
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>

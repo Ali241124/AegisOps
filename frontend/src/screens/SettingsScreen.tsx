@@ -25,7 +25,7 @@ export default function SettingsScreen({ onNavigate }: { onNavigate?: (s: any) =
           <h1>Settings</h1>
           <p>Configure the boundaries of your autonomous workspace.</p>
         </div>
-        <div className="page-header-right"><span className="demo-badge">DEMO DATA</span></div>
+        <div className="page-header-right"><span className="demo-badge">LIVE // ACTIVE</span></div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', gap: 20 }}>

@@ -16,9 +16,10 @@ from aegis_core.benchmarks.engine import BenchmarkExperimentEngine
 from aegis_core.audit.logger import AuditLogger
 from aegis_core.telemetry.tracing import tracer, global_span_store
 from aegis_core.db.models import init_db, SessionLocal, IncidentModel, AuditEventModel
-from aegis_core.auth.router import router as auth_router
-from aegis_core.auth.dependencies import require_auth, require_role
 from chaos.runner import ChaosScenarioRunner
+from aegis_core.telemetry.live_hub import live_hub
+from aegis_core.telemetry.traffic_pump import traffic_pump
+from aegis_core.llm.client import LLMClient as _LLMClient
 
 # Initialize Database Schema (module-level so TestClient also initializes DB)
 init_db()
@@ -54,6 +55,16 @@ chaos_runner = ChaosScenarioRunner(
     chatbot_url=settings.TARGET_CHATBOT_URL
 )
 benchmark_engine = BenchmarkExperimentEngine(orchestrator=orchestrator, chaos_runner=chaos_runner)
+_llm_client = _LLMClient()
+live_hub.bind(
+    daemon=monitoring_daemon,
+    orchestrator=orchestrator,
+    chaos=chaos_runner,
+    audit=audit_logger,
+    llm=_llm_client,
+    benchmark=benchmark_engine,
+    runtime_settings=runtime_settings,
+)
 
 # Paths for static assets and React production build
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
@@ -65,8 +76,19 @@ STATIC_SCREENS_DIR = os.path.join(BASE_DIR, "frontend", "static", "screens")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Modern FastAPI lifespan context manager replacing deprecated @app.on_event."""
+    live_hub.bind(
+        daemon=monitoring_daemon,
+        orchestrator=orchestrator,
+        chaos=chaos_runner,
+        audit=audit_logger,
+        llm=_llm_client,
+        benchmark=benchmark_engine,
+        runtime_settings=runtime_settings,
+    )
     monitoring_daemon.start()
+    traffic_pump.start()
     yield
+    traffic_pump.stop()
     monitoring_daemon.stop()
 
 
@@ -389,9 +411,36 @@ def trigger_benchmark_suite(trials: int = 2):
 # ----------------- Interactive Chaos Injection APIs ----------------- #
 
 class ChaosInjectRequest(BaseModel):
-    scenario: str # "drift", "llm_outage", "latency", "memory_leak", "db_exhaustion", "network_partition", "cascading", "reset"
-    target: str = "model"           # for network_partition: "model" | "chatbot" | "both"
-    duration_sec: float = 30.0      # for network_partition: auto-heal duration
+    scenario: Optional[str] = None
+    fault_type: Optional[str] = None
+    target: str = "model"
+    target_service: Optional[str] = None
+    duration_sec: float = 30.0
+    duration_seconds: Optional[float] = None
+
+_CHAOS_ALIAS = {
+    "cpu stress": "latency",
+    "memory pressure": "memory_leak",
+    "api latency": "latency",
+    "http 500 errors": "llm_outage",
+    "container failure": "cascading",
+    "db connection failure": "db_exhaustion",
+    "data quality degradation": "drift",
+    "model degradation": "drift",
+}
+
+def _resolve_chaos(req: ChaosInjectRequest):
+    raw = (req.scenario or req.fault_type or "drift").strip().lower()
+    scenario = _CHAOS_ALIAS.get(raw, raw)
+    target = req.target
+    if req.target_service:
+        ts = req.target_service.lower()
+        if "chat" in ts:
+            target = "chatbot"
+        elif "recommend" in ts or "model" in ts:
+            target = "model"
+    duration = req.duration_seconds if req.duration_seconds is not None else req.duration_sec
+    return scenario, target, duration
 
 @app.get("/api/v1/chaos/status")
 def get_chaos_status():
@@ -401,42 +450,42 @@ def get_chaos_status():
 @app.post("/api/v1/chaos/inject")
 def trigger_chaos_experiment(req: ChaosInjectRequest):
     """Triggers realistic failure injection across target services."""
+    scenario, target, duration = _resolve_chaos(req)
     try:
-        if req.scenario == "drift":
+        if scenario == "drift":
             res = chaos_runner.inject_model_drift()
-        elif req.scenario == "llm_outage":
+        elif scenario == "llm_outage":
             res = chaos_runner.inject_llm_outage()
-        elif req.scenario == "latency":
+        elif scenario == "latency":
             res = chaos_runner.inject_api_latency(1.8)
-        elif req.scenario == "memory_leak":
+        elif scenario == "memory_leak":
             res = chaos_runner.inject_memory_leak(512)
-        elif req.scenario == "db_exhaustion":
+        elif scenario == "db_exhaustion":
             res = chaos_runner.inject_db_connection_exhaustion()
-        elif req.scenario == "network_partition":
+        elif scenario == "network_partition":
             res = chaos_runner.inject_network_partition(
-                target=req.target,
-                duration_sec=req.duration_sec
+                target=target,
+                duration_sec=duration
             )
-        elif req.scenario == "cascading":
+        elif scenario == "cascading":
             res = chaos_runner.inject_cascading_failure(wave_delay_sec=0.1)
-        elif req.scenario == "reset":
+        elif scenario == "reset":
             res = chaos_runner.reset_all()
         else:
-            raise HTTPException(status_code=400, detail=f"Unknown scenario '{req.scenario}'")
+            raise HTTPException(status_code=400, detail=f"Unknown scenario '{scenario}'")
 
         remediated = monitoring_daemon.poll_once()
         return {
             "status": "chaos_injected",
-            "scenario": req.scenario,
+            "scenario": scenario,
             "chaos_response": res,
             "remediated_incidents": remediated
         }
+    except HTTPException:
+        raise
     except Exception as e:
         return {"status": "error", "detail": str(e)}
 
-
-from aegis_core.llm.client import LLMClient as _LLMClient
-_llm_client = _LLMClient()
 
 @app.get("/api/v1/llm/providers")
 def get_llm_provider_status():
@@ -626,11 +675,15 @@ def chat_with_copilot(req: CopilotChatRequest):
 # ----------------- Settings & Platform Configuration Endpoints ----------------- #
 
 class UpdateSettingsPayload(BaseModel):
+    model_config = {"extra": "ignore"}
     target_model_url: Optional[str] = None
     target_api_url: Optional[str] = None
     target_chatbot_url: Optional[str] = None
     alert_webhook_url: Optional[str] = None
     enable_autonomous: Optional[bool] = None
+    enable_autonomous_remediation: Optional[bool] = None
+    require_human_approval_high_risk: Optional[bool] = None
+    max_remediation_retries: Optional[int] = None
 
 @app.get("/api/v1/settings/config")
 def get_platform_settings():
@@ -662,7 +715,7 @@ def update_platform_settings(payload: UpdateSettingsPayload):
         actor="Operator:Console",
         action="update_monitored_urls",
         status="SUCCESS",
-        details=payload.dict(exclude_none=True)
+        details=payload.model_dump(exclude_none=True)
     )
     return {
         "status": "settings_saved",
@@ -771,3 +824,47 @@ def handle_two_way_approval(payload: TwoWayApprovalPayload):
                 "incident_id": inc.id,
                 "message": f"Remediation for {inc.id} was rejected by operator."
             }
+
+# ----------------- Live Telemetry Snapshot & Inventory ----------------- #
+
+@app.get("/api/v1/telemetry/snapshot")
+def get_live_telemetry_snapshot():
+    """Unified live snapshot for every console screen. Empty lists when a backend is down."""
+    return live_hub.snapshot()
+
+@app.get("/api/v1/infrastructure/services")
+def list_infrastructure_services():
+    """Live inventory derived from probed Prometheus, targets, Kafka, OTel, and Kubernetes."""
+    snap = live_hub.snapshot()
+    fleet_health = orchestrator.cross_model_verifier.verify_fleet_health()
+    return {
+        "total_services": len(snap["services"]),
+        "fleet_verification": fleet_health,
+        "sources": snap["sources"],
+        "infra_stats": snap["infra_stats"],
+        "k8s": snap["k8s"],
+        "services": snap["services"],
+    }
+
+@app.get("/api/v1/pipelines")
+def list_data_pipelines():
+    """Pipeline health derived from live inference/chat ingest, not demo rows."""
+    snap = live_hub.snapshot()
+    pipelines = snap["pipelines"]
+    return {"total_pipelines": len(pipelines), "pipelines": pipelines}
+
+@app.get("/api/v1/integrations/status")
+def list_integration_status():
+    snap = live_hub.snapshot()
+    return {"integrations": snap["integrations"], "sources": snap["sources"]}
+
+@app.get("/api/v1/agents/status")
+def list_agent_status():
+    snap = live_hub.snapshot()
+    return {"agents": snap["agents"]}
+
+@app.get("/api/v1/policies")
+def list_automation_policies():
+    snap = live_hub.snapshot()
+    return {"policies": snap["policies"]}
+

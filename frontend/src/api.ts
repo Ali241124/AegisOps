@@ -16,11 +16,11 @@ async function request<T>(path: string, options?: RequestInit): Promise<T | null
 
 export const api = {
   getHealth: () => request<{ status: string }>('/health'),
-  getIncidents: () => request<{ incidents?: any[] }>('/api/v1/incidents'),
-  approveAction: (incident_id: string, action: 'approve' | 'reject', operator = 'Jamie Davis') =>
+  getIncidents: () => request<{ total_incidents: number; incidents?: any[] }>('/api/v1/incidents'),
+  approveAction: (incident_id: string, action: 'approve' | 'reject', reviewer = 'Jamie Davis') =>
     request('/api/v1/incidents/approve-action', {
       method: 'POST',
-      body: JSON.stringify({ incident_id, action, operator }),
+      body: JSON.stringify({ incident_id, action, reviewer }),
     }),
   getSettings: () => request<Record<string, any>>('/api/v1/settings/config'),
   updateSettings: (payload: Record<string, any>) =>
@@ -39,4 +39,9 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  getInfrastructureServices: () => request<{ total_services: number; fleet_verification: any; services: any[] }>('/api/v1/infrastructure/services'),
+  getDataPipelines: () => request<{ total_pipelines: number; pipelines: any[] }>('/api/v1/pipelines'),
+  getAuditLogs: (limit = 50) => request<{ total_events: number; logs: any[] }>(`/api/v1/audit/logs?limit=${limit}`),
+  getTelemetryTraces: (limit = 50) => request<{ total_spans: number; spans: any[] }>(`/api/v1/telemetry/traces?limit=${limit}`),
+  getIncidentMemory: () => request<{ total_memory_records: number; records: any[] }>('/api/v1/memory'),
 };

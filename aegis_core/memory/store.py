@@ -29,7 +29,7 @@ class IncidentMemoryStore:
         }
         self.incidents.append(record)
 
-    def find_similar(self, query: str, domain: Optional[str] = None, top_k: int = 2) -> List[Dict[str, Any]]:
+    def find_similar_with_learning(self, query: str, domain: Optional[str] = None, top_k: int = 5) -> List[Dict[str, Any]]:
         """Finds top-K semantically relevant historical incidents using bag-of-words cosine similarity."""
         if not self.incidents:
             return []

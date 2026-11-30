@@ -21,6 +21,7 @@ class BenchmarkExperimentEngine:
         self.orchestrator = orchestrator
         self.chaos_runner = chaos_runner
         self.detector = AnomalyDetector()
+        self.last_result: Dict[str, Any] | None = None
 
     def run_comparative_benchmark(self, num_iterations: int = 3) -> Dict[str, Any]:
         """Runs comparative evaluation comparing Baseline vs AegisOps."""
@@ -45,7 +46,7 @@ class BenchmarkExperimentEngine:
         aegis_success = sum(1 for r in aegisops_results if r["success"]) / len(aegisops_results) * 100.0
         baseline_success = sum(1 for r in baseline_results if r["success"]) / len(baseline_results) * 100.0
 
-        return {
+        result = {
             "total_trials": len(aegisops_results),
             "aegisops": {
                 "mttr_sec": round(aegis_mttr, 2),
@@ -66,6 +67,8 @@ class BenchmarkExperimentEngine:
                 "success_rate_gain_pct": round(aegis_success - baseline_success, 1)
             }
         }
+        self.last_result = result
+        return result
 
     def _run_single_aegis_trial(self, scenario: str) -> Dict[str, Any]:
         start = time.time()
