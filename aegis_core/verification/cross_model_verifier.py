@@ -102,7 +102,7 @@ class CrossModelFleetVerifier:
 
             if domain == "ML_MODEL" and "feature_mean" in metrics and "baseline_feature_mean" in metrics:
                 drift = abs(metrics.get("feature_mean", 0.5) - metrics.get("baseline_feature_mean", 0.5))
-                dynamic_max_drift = ThresholdManager._get_dynamic_threshold(service_id, 'drift')
+                dynamic_max_drift = ThresholdManager._get_dynamic_threshold(s_id, 'drift')
                 if drift > dynamic_max_drift:
                     passed = False
 

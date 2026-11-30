@@ -74,5 +74,56 @@ engine = create_engine(
 )
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+class ServiceMetricsBaseline(Base):
+    __tablename__ = "service_metrics_baselines"
+
+    service_id = Column(String(64), primary_key=True, index=True)
+    metric_type = Column(String(32), primary_key=True, index=True)
+    baseline_value = Column(Float, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    @classmethod
+    def get_baseline(cls, service_id: str, metric_type: str) -> float:
+        """Get baseline value from DB, return sensible defaults if not found."""
+        from sqlalchemy.orm import Session
+        session = SessionLocal()
+        try:
+            result = session.query(cls).filter_by(
+                service_id=service_id,
+                metric_type=metric_type
+            ).first()
+            if result:
+                return result.baseline_value
+            # Sensible defaults based on service type
+            defaults = {
+                ('model-recommendation-v2', 'drift'): 0.35,
+                ('model-recommendation-v2', 'error_rate'): 0.05,
+                ('llm-chatbot-gateway', 'error_rate'): 0.05,
+                ('aegisops-control-plane', 'error_rate'): 0.02,
+            }
+            return defaults.get((service_id, metric_type), 0.05)
+        finally:
+            session.close()
+
+    @classmethod
+    def update_baseline(cls, service_id: str, metric_type: str, value: float):
+        """Update or create baseline entry."""
+        from sqlalchemy.orm import Session
+        session = SessionLocal()
+        try:
+            result = session.query(cls).filter_by(
+                service_id=service_id,
+                metric_type=metric_type
+            ).first()
+            if result:
+                result.baseline_value = value
+            else:
+                result = cls(service_id=service_id, metric_type=metric_type, baseline_value=value)
+                session.add(result)
+            session.commit()
+        finally:
+            session.close()
+
+
 def init_db():
     Base.metadata.create_all(bind=engine)

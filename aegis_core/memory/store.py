@@ -29,7 +29,7 @@ class IncidentMemoryStore:
         }
         self.incidents.append(record)
 
-    def find_similar_with_learning(self, query: str, domain: Optional[str] = None, top_k: int = 5) -> List[Dict[str, Any]]:
+    def find_similar(self, query: str, domain: Optional[str] = None, top_k: int = 5) -> List[Dict[str, Any]]:
         """Finds top-K semantically relevant historical incidents using bag-of-words cosine similarity."""
         if not self.incidents:
             return []
@@ -71,3 +71,28 @@ class IncidentMemoryStore:
         if not denominator:
             return 0.0
         return float(numerator) / denominator
+
+    def add_incident_knowledge(
+        self,
+        incident_id: str,
+        root_cause: str,
+        action: str,
+        verification_result: bool
+    ):
+        """Adds or updates incident knowledge for continuous learning."""
+        # Check if incident already exists
+        for inc in self.incidents:
+            if inc["id"] == incident_id:
+                inc["root_cause"] = root_cause
+                inc["action_executed"] = action
+                inc["verification_passed"] = verification_result
+                inc["corpus_text"] = f"{inc['domain']} {inc['title']} {inc['description']} {root_cause}".lower()
+                return
+
+        # If not found, record as new incident
+        self.record_incident({
+            "id": incident_id,
+            "root_cause": root_cause,
+            "action_executed": action,
+            "verification_passed": verification_result
+        })

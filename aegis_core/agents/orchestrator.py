@@ -10,6 +10,7 @@ from aegis_core.verification.engine import VerificationEngine
 from aegis_core.verification.cross_model_verifier import CrossModelFleetVerifier
 from aegis_core.telemetry.tracing import tracer
 from aegis_core.memory.store import IncidentMemoryStore
+from aegis_core.memory.learning_loop import MemoryLearningLoop
 from aegis_core.llm.client import LLMClient
 from aegis_core.audit.logger import AuditLogger
 from aegis_core.notifications.dispatcher import NotificationDispatcher
@@ -33,7 +34,6 @@ class IncidentSupervisorOrchestrator:
         self.cross_model_verifier = CrossModelFleetVerifier()
         self.memory_store = memory_store or IncidentMemoryStore()
         self.memory_learning_loop = memory_learning_loop or MemoryLearningLoop()
-        self.memory_store.record_incident(incident_data)  # Persist on init
         self.llm_client = llm_client or LLMClient()
         self.audit_logger = audit_logger or AuditLogger()
         self.notification_dispatcher = notification_dispatcher or NotificationDispatcher()
@@ -212,8 +212,8 @@ class IncidentSupervisorOrchestrator:
 
         if passed:
             incident.status = IncidentStatus.RESOLVED
-        self.memory_learning_loop.update_from_incident(incident)
             # Learn from success: Store in Semantic Incident Memory
+            self.memory_learning_loop.update_from_incident(incident)
             self.memory_store.record_incident({
                 "id": incident.id,
                 "domain": incident.domain.value,

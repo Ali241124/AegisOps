@@ -21,6 +21,16 @@ import requests
 from aegis_core.core.config import settings
 
 
+class _MockProvider:
+    NAME = "mock"
+    def available(self) -> bool:
+        return True
+    def call(self, prompt: str, max_tokens: int = 256) -> str:
+        return ("Feature distribution drift detected in production inference requests, "
+                "causing prediction quality degradation. "
+                "Recommended: Deploy validated model artifact and monitor accuracy recovery.")
+
+
 # ---------------------------------------------------------------------------
 # Provider availability checks (import-time, cached)
 # ---------------------------------------------------------------------------
@@ -192,6 +202,16 @@ class LLMClient:
     def __init__(self, provider: Optional[str] = None):
         self._pinned = (provider or os.getenv("LLM_PROVIDER", "auto")).lower()
 
+        # Mock provider for tests - used only when pinned to "mock"
+        class _MockProvider:
+            NAME = "mock"
+            def available(self) -> bool:
+                return True
+            def call(self, prompt: str, max_tokens: int = 256) -> str:
+                return ("Feature distribution drift detected in production inference requests, "
+                        "causing prediction quality degradation. "
+                        "Recommended: Deploy validated model artifact and monitor accuracy recovery.")
+
         # Instantiate all providers once
         self._providers: Dict[str, Any] = {
             "gemini":    _GeminiProvider(),
@@ -199,6 +219,10 @@ class LLMClient:
             "anthropic": _AnthropicProvider(),
             "ollama":    _OllamaProvider(),
         }
+
+        # Add mock provider only when explicitly pinned for tests
+        if self._pinned == "mock":
+            self._providers["mock"] = _MockProvider()
 
         # Build ordered chain based on pin
         if self._pinned == "auto":
@@ -273,9 +297,11 @@ class LLMClient:
             try:
                 text = provider.call(prompt, max_tokens)
                 latency_ms = (time.time() - t0) * 1000
+                # Mock provider should report deterministic mode since it's a test double
+                mode = "deterministic_expert_rules" if name == "mock" else (f"cloud_{name}" if name != "ollama" else f"ollama_{provider.model_name}")
                 return LLMResponse(
                     summary=text,
-                    mode=f"cloud_{name}" if name != "ollama" else f"ollama_{provider.model_name}",
+                    mode=mode,
                     provider=name,
                     model=getattr(provider, "model_name", name),
                     latency_ms=latency_ms,
