@@ -21,12 +21,20 @@ from aegis_core.telemetry.live_hub import live_hub
 from aegis_core.telemetry.traffic_pump import traffic_pump
 from aegis_core.llm.client import LLMClient as _LLMClient
 from aegis_core.dependencies.graph import ServiceDependencyGraph
+from aegis_core.reliability.slo_engine import SLOEngine, get_slo_engine
+from aegis_core.prediction.incident_predictor import IncidentPredictor, get_incident_predictor
+from aegis_core.memory.store import IncidentMemoryStore
 
 # Initialize Database Schema (module-level so TestClient also initializes DB)
 init_db()
 
 # Initialize Dependency Graph
 dependency_graph = ServiceDependencyGraph()
+
+# Initialize SLO Engine, Incident Predictor, and Incident Memory Store
+slo_engine = get_slo_engine()
+incident_predictor = get_incident_predictor()
+incident_memory_store = IncidentMemoryStore()
 
 
 # WebSocket Connection Manager for Real-Time Event Streaming
@@ -477,6 +485,323 @@ def clear_graph():
     global dependency_graph
     dependency_graph = ServiceDependencyGraph()
     return {"status": "cleared"}
+
+# ================== Remediation Strategy & Simulation Endpoints ================== #
+
+from aegis_core.remediation.strategy_engine import RemediationStrategyEngine
+from aegis_core.simulation.sandbox import RemediationSandbox
+from aegis_core.core.schema import IncidentRecord, IncidentSeverity, TargetDomain
+
+# Initialize strategy engine and sandbox
+strategy_engine = RemediationStrategyEngine()
+remediation_sandbox = RemediationSandbox(dependency_graph)
+
+class StrategyGenerationRequest(BaseModel):
+    """Request to generate remediation strategies for an incident."""
+    incident_id: str
+    incident_title: str
+    incident_description: str = ""
+    domain: str = "ml_model"
+    severity: str = "high"
+    evidence: dict = {}
+    root_cause: str = ""
+    proposed_action: str = None
+    proposed_parameters: dict = None
+
+class StrategySimulationRequest(BaseModel):
+    """Request to simulate a specific strategy in the sandbox."""
+    strategy_id: str
+    target_service: str
+    current_metrics: dict = {}
+
+class StrategyCompareRequest(BaseModel):
+    """Request to generate and compare multiple strategies with sandbox simulation."""
+    incident_id: str
+    incident_title: str
+    incident_description: str = ""
+    domain: str = "ml_model"
+    severity: str = "high"
+    evidence: dict = {}
+    root_cause: str = ""
+    proposed_action: str = None
+    proposed_parameters: dict = {}
+    current_metrics: dict = {}
+
+@app.post("/api/v1/remediation/generate-strategies")
+def generate_remediation_strategies(req: StrategyGenerationRequest):
+    """Generate 3-4 remediation strategies for an incident with scoring and ranking.
+
+    Returns:
+        {
+            "strategies": [...],
+            "top_recommendation": {...},
+            "comparison": {...}
+        }
+    """
+    # Map domain string to enum
+    domain_map = {
+        "ml_model": TargetDomain.ML_MODEL,
+        "data_pipeline": TargetDomain.DATA_PIPELINE,
+        "database": TargetDomain.DATABASE,
+        "infrastructure": TargetDomain.INFRASTRUCTURE,
+        "api": TargetDomain.API,
+        "llmops": TargetDomain.LLMOPS,
+    }
+    domain = domain_map.get(req.domain.lower(), TargetDomain.ML_MODEL)
+
+    # Map severity string to enum
+    severity_map = {
+        "low": IncidentSeverity.LOW,
+        "medium": IncidentSeverity.MEDIUM,
+        "high": IncidentSeverity.HIGH,
+        "critical": IncidentSeverity.CRITICAL,
+    }
+    severity = severity_map.get(req.severity.lower(), IncidentSeverity.HIGH)
+
+    # Create incident record
+    incident = IncidentRecord(
+        id=req.incident_id,
+        title=req.incident_title,
+        description=req.incident_description,
+        domain=domain,
+        severity=severity,
+        evidence=req.evidence,
+        root_cause=req.root_cause,
+    )
+
+    # Generate strategies
+    strategies = strategy_engine.generate_strategies(
+        incident=incident,
+        proposed_action=req.proposed_action,
+        proposed_parameters=req.proposed_parameters
+    )
+
+    # Convert to dict and add computed scores
+    strategy_dicts = [s.to_dict() for s in strategies]
+
+    # Get top recommendation
+    top = strategies[0] if strategies else None
+
+    # Generate comparison analysis
+    comparison = {
+        "total_strategies": len(strategies),
+        "top_score": round(top.score, 3) if top else 0.0,
+        "score_spread": round(strategies[0].score - strategies[-1].score, 3) if len(strategies) > 1 else 0.0,
+        "risk_distribution": {},
+        "cost_distribution": {},
+        "recovery_time_range": {
+            "min": min(s.expected_recovery_time_seconds for s in strategies) if strategies else 0,
+            "max": max(s.expected_recovery_time_seconds for s in strategies) if strategies else 0,
+        },
+        "reversibility_analysis": {
+            "high_reversibility": len([s for s in strategies if s.reversibility == "HIGH"]),
+            "medium_reversibility": len([s for s in strategies if s.reversibility == "MEDIUM"]),
+            "low_reversibility": len([s for s in strategies if s.reversibility == "LOW"]),
+        }
+    }
+
+    for s in strategies:
+        comparison["risk_distribution"][s.risk_level] = comparison["risk_distribution"].get(s.risk_level, 0) + 1
+        comparison["cost_distribution"][s.cost] = comparison["cost_distribution"].get(s.cost, 0) + 1
+
+    return {
+        "strategies": strategy_dicts,
+        "top_recommendation": top.to_dict() if top else None,
+        "comparison": comparison
+    }
+
+@app.post("/api/v1/remediation/simulate-strategy")
+def simulate_remediation_strategy(req: StrategySimulationRequest):
+    """Simulate a specific remediation strategy in the digital twin sandbox.
+
+    Args:
+        req: StrategySimulationRequest with strategy_id, target_service, current_metrics
+
+    Returns:
+        {
+            "sandbox_mode": "isolated_digital_twin_container",
+            "simulated_success": bool,
+            "confidence": float,
+            "predicted_metrics_after": {...},
+            "side_effects": [...],
+            "divergence_analysis": str,
+            "recommendation": "EXECUTE_APPROVED" | "REQUIRE_CAUTION"
+        }
+    """
+    # We need to find the strategy by ID - for now, we'll recreate it
+    # In production, this would be retrieved from a strategy store
+    default_metrics = {"error_rate": 0.05, "latency_ms": 100.0, "cpu_utilization": 85.0}
+    metrics = {**default_metrics, **req.current_metrics}
+
+    # Create a mock strategy for simulation based on ID
+    from aegis_core.remediation.strategy_engine import RemediationStrategy
+
+    strategy_map = {
+        "strat-restart": RemediationStrategy(
+            id="strat-restart", title="Option A: Restart service", action_name="restart",
+            parameters={"service": req.target_service, "mode": "rolling"},
+            description="Restart service instances", risk_level="LOW", probability_of_success=0.80,
+            expected_recovery_time_seconds=30.0, cost="LOW", reversibility="HIGH",
+            historical_success_rate=0.85
+        ),
+        "strat-rollback": RemediationStrategy(
+            id="strat-rollback", title="Option B: Rollback deployment", action_name="rollback",
+            parameters={"service": req.target_service, "version": "previous"},
+            description="Rollback to previous version", risk_level="MEDIUM", probability_of_success=0.92,
+            expected_recovery_time_seconds=120.0, cost="MEDIUM", reversibility="MEDIUM",
+            historical_success_rate=0.90
+        ),
+        "strat-fallback": RemediationStrategy(
+            id="strat-fallback", title="Option C: Activate fallback", action_name="fallback",
+            parameters={"service": req.target_service, "fallback_mode": "static_rules"},
+            description="Activate fallback", risk_level="LOW", probability_of_success=0.95,
+            expected_recovery_time_seconds=15.0, cost="LOW", reversibility="HIGH",
+            historical_success_rate=0.95
+        ),
+        "strat-deploy-model": RemediationStrategy(
+            id="strat-deploy-model", title="Option D: Deploy validated model", action_name="deploy_validated_model",
+            parameters={"service": req.target_service, "version": "v1.1.0"},
+            description="Deploy validated model", risk_level="MEDIUM", probability_of_success=0.90,
+            expected_recovery_time_seconds=60.0, cost="MEDIUM", reversibility="HIGH",
+            historical_success_rate=0.90
+        ),
+    }
+
+    strategy = strategy_map.get(req.strategy_id)
+    if not strategy:
+        # Create a generic strategy
+        strategy = RemediationStrategy(
+            id=req.strategy_id, title=req.strategy_id, action_name=req.strategy_id,
+            parameters={"service": req.target_service},
+            description="Custom strategy", risk_level="MEDIUM", probability_of_success=0.80,
+            expected_recovery_time_seconds=60.0, cost="MEDIUM", reversibility="HIGH",
+            historical_success_rate=0.80
+        )
+
+    # Run simulation
+    result = remediation_sandbox.simulate_strategy(strategy, req.target_service, metrics)
+    return result
+
+@app.post("/api/v1/remediation/compare-and-simulate")
+def compare_and_simulate_strategies(req: StrategyCompareRequest):
+    """Generate multiple remediation strategies, simulate each in sandbox, and return comprehensive comparison.
+
+    This is the main endpoint for the Recovery Simulation Lab - it combines:
+    1. Strategy generation (Remediation Intelligence)
+    2. Sandbox simulation of each strategy (Recovery Simulation Lab)
+    3. Blast radius / impact assessment (System Topology Explorer)
+    """
+    # Map domain string to enum
+    domain_map = {
+        "ml_model": TargetDomain.ML_MODEL,
+        "data_pipeline": TargetDomain.DATA_PIPELINE,
+        "database": TargetDomain.DATABASE,
+        "infrastructure": TargetDomain.INFRASTRUCTURE,
+        "api": TargetDomain.API,
+        "llmops": TargetDomain.LLMOPS,
+    }
+    domain = domain_map.get(req.domain.lower(), TargetDomain.ML_MODEL)
+
+    # Map severity string to enum
+    severity_map = {
+        "low": IncidentSeverity.LOW,
+        "medium": IncidentSeverity.MEDIUM,
+        "high": IncidentSeverity.HIGH,
+        "critical": IncidentSeverity.CRITICAL,
+    }
+    severity = severity_map.get(req.severity.lower(), IncidentSeverity.HIGH)
+
+    # Create incident record
+    incident = IncidentRecord(
+        id=req.incident_id,
+        title=req.incident_title,
+        description=req.incident_description,
+        domain=domain,
+        severity=severity,
+        evidence=req.evidence,
+        root_cause=req.root_cause,
+    )
+
+    # Generate strategies
+    strategies = strategy_engine.generate_strategies(
+        incident=incident,
+        proposed_action=req.proposed_action,
+        proposed_parameters=req.proposed_parameters
+    )
+
+    # Default metrics
+    default_metrics = {"error_rate": 0.05, "latency_ms": 100.0, "cpu_utilization": 85.0, "drift_score": 0.15}
+    current_metrics = {**default_metrics, **req.current_metrics}
+
+    # Simulate each strategy in sandbox
+    simulation_results = []
+    for strategy in strategies:
+        sim_result = remediation_sandbox.simulate_strategy(strategy, incident.evidence.get("target_service", "recommendation-service"), current_metrics)
+        strategy.simulation_result = sim_result
+        simulation_results.append({
+            "strategy_id": strategy.id,
+            "strategy_title": strategy.title,
+            "simulation": sim_result
+        })
+
+    # Get blast radius / impact assessment for the failed service
+    failed_service_id = req.evidence.get("target_service", "recommendation-service")
+    blast_radius = dependency_graph.get_impacted_services(failed_service_id)
+    cascade_analysis = analyzer.analyze_failure(failed_service_id)
+
+    # Build comprehensive response
+    strategy_dicts = [s.to_dict() for s in strategies]
+    top = strategies[0] if strategies else None
+
+    return {
+        "incident": {
+            "id": incident.id,
+            "title": incident.title,
+            "domain": incident.domain.value,
+            "severity": incident.severity.value,
+            "root_cause": incident.root_cause,
+        },
+        "system_topology": {
+            "blast_radius": blast_radius,
+            "cascade_analysis": cascade_analysis,
+            "affected_services_count": blast_radius.get("total_downstream_impacted", 0),
+            "cascade_risk": blast_radius.get("cascade_risk", "LOW"),
+        },
+        "remediation_intelligence": {
+            "strategies": strategy_dicts,
+            "top_recommendation": top.to_dict() if top else None,
+            "strategy_count": len(strategies),
+        },
+        "recovery_simulation": {
+            "simulations": simulation_results,
+            "summary": {
+                "total_simulated": len(simulation_results),
+                "all_passed": all(s["simulation"]["simulated_success"] for s in simulation_results),
+                "highest_confidence": max(s["simulation"]["confidence"] for s in simulation_results) if simulation_results else 0,
+                "fastest_recovery": min(s["simulation"]["predicted_metrics_after"].get("latency_ms", 999) for s in simulation_results) if simulation_results else 0,
+                "safest_option": max(simulation_results, key=lambda x: x["simulation"]["confidence"])["strategy_id"] if simulation_results else None,
+            }
+        }
+    }
+
+@app.get("/api/v1/remediation/simulation-lab/status")
+def get_simulation_lab_status():
+    """Get status of the Recovery Simulation Lab including available strategies and sandbox health."""
+    return {
+        "status": "operational",
+        "sandbox_mode": "isolated_digital_twin_container",
+        "available_strategy_templates": [
+            {"id": "strat-restart", "name": "Rolling Restart", "domain": "all", "typical_recovery_sec": 30},
+            {"id": "strat-rollback", "name": "Rollback Deployment", "domain": "ml_model,data_pipeline", "typical_recovery_sec": 120},
+            {"id": "strat-fallback", "name": "Static Fallback / Circuit Breaker", "domain": "all", "typical_recovery_sec": 15},
+            {"id": "strat-deploy-model", "name": "Deploy Validated Model", "domain": "ml_model", "typical_recovery_sec": 60},
+            {"id": "strat-db-pool", "name": "Reset DB Connection Pool", "domain": "database", "typical_recovery_sec": 20},
+            {"id": "strat-db-scale", "name": "Scale DB Read Replicas", "domain": "database", "typical_recovery_sec": 90},
+            {"id": "strat-scale", "name": "Scale Service Capacity", "domain": "compute,network", "typical_recovery_sec": 60},
+        ],
+        "supported_domains": ["ml_model", "data_pipeline", "database", "network", "compute"],
+        "max_concurrent_simulations": 10,
+    }
 
 @app.get("/metrics")
 def prometheus_metrics():
@@ -1223,4 +1548,127 @@ def list_agent_status():
 def list_automation_policies():
     snap = live_hub.snapshot()
     return {"policies": snap["policies"]}
+
+
+# ================== Reliability Command Center (SLO Engine) Endpoints ================== #
+
+@app.get("/api/v1/reliability/slo-status")
+def get_slo_status():
+    """Get overall SLO status, error budgets, and risk assessment across services."""
+    return slo_engine.get_all_services_status()
+
+@app.get("/api/v1/reliability/error-budgets")
+def get_error_budgets():
+    """Get error budget consumption and burn rates for all services."""
+    return {
+        "services": slo_engine.get_all_services_status(),
+        "summary": "Error budgets tracked continuously with adaptive burn rate alerting."
+    }
+
+@app.post("/api/v1/reliability/assess-impact")
+def assess_slo_incident_impact(payload: dict):
+    """Assess SLO impact and priority (P0-P3) for an ongoing or simulated incident."""
+    service_id = payload.get("service_id", "recommendation-service")
+    severity = payload.get("severity", "HIGH")
+    duration_min = float(payload.get("duration_minutes", 30.0))
+    impact = slo_engine.assess_incident_impact(service_id, severity, duration_min)
+    return impact
+
+@app.get("/api/v1/reliability/preventive-recommendations")
+def get_preventive_recommendations():
+    """Get preventive recommendations derived from current error budget consumption and burn rates."""
+    return {
+        "recommendations": slo_engine.get_preventive_recommendations(),
+        "total_active": len(slo_engine.get_preventive_recommendations())
+    }
+
+
+# ================== Predictive Reliability Center Endpoints ================== #
+
+class MetricIngestRequest(BaseModel):
+    service_id: str
+    timestamp: float
+    metrics: dict
+
+class PredictionOutcomeRequest(BaseModel):
+    prediction_id: str
+    resolved: bool
+    actual_time_to_failure_sec: Optional[float] = None
+
+@app.post("/api/v1/predictions/ingest-metrics")
+def ingest_prediction_metrics(req: MetricIngestRequest):
+    """Ingest time-series metrics to run precursor detection and failure forecasting."""
+    incident_predictor.ingest_metrics(req.service_id, req.timestamp, req.metrics)
+    predictions = incident_predictor.get_active_predictions(req.service_id)
+    return {
+        "status": "ingested_and_analyzed",
+        "service_id": req.service_id,
+        "active_predictions": predictions
+    }
+
+@app.get("/api/v1/predictions/active")
+def get_active_predictions(service_id: Optional[str] = None):
+    """Get active failure predictions, precursors, and forecasted time-to-failure."""
+    if service_id:
+        preds = incident_predictor.get_active_predictions(service_id)
+    else:
+        preds = incident_predictor.get_all_active_predictions()
+    return {
+        "total_predictions": len(preds),
+        "predictions": preds
+    }
+
+@app.get("/api/v1/predictions/summary")
+def get_predictions_summary():
+    """Get summary statistics of forecasted failures and model degradation."""
+    return incident_predictor.get_predictions_summary()
+
+@app.post("/api/v1/predictions/record-outcome")
+def record_prediction_outcome(req: PredictionOutcomeRequest):
+    """Record whether a predicted failure occurred to power continuous learning and accuracy calibration."""
+    incident_predictor.record_prediction_outcome(
+        prediction_id=req.prediction_id,
+        resolved=req.resolved,
+        actual_time_to_failure_sec=req.actual_time_to_failure_sec
+    )
+    return {"status": "outcome_recorded", "prediction_id": req.prediction_id}
+
+
+# ================== Incident Knowledge Graph Endpoints ================== #
+
+class KnowledgeRecordRequest(BaseModel):
+    id: str
+    domain: str = "ml_model"
+    title: str
+    description: str = ""
+    root_cause: str = ""
+    action_executed: str = ""
+    verification_passed: bool = True
+    error_message: str = ""
+    consequences: List[str] = []
+
+@app.post("/api/v1/knowledge/record")
+def record_knowledge_incident(req: KnowledgeRecordRequest):
+    """Record an incident and its resolution into the Incident Knowledge Graph."""
+    incident_memory_store.record_incident(req.model_dump())
+    return {"status": "recorded", "id": req.id}
+
+@app.get("/api/v1/knowledge/search")
+def search_knowledge_graph(query: str, domain: Optional[str] = None, top_k: int = 5):
+    """Search historical failures, semantic relationships, and successful recovery strategies using TF-IDF cosine similarity."""
+    results = incident_memory_store.find_similar(query=query, domain=domain, top_k=top_k)
+    return {
+        "query": query,
+        "total_results": len(results),
+        "results": results
+    }
+
+@app.get("/api/v1/knowledge/incident/{incident_id}")
+def get_knowledge_incident(incident_id: str):
+    """Get specific historical incident details from the knowledge graph."""
+    for inc in incident_memory_store.incidents:
+        if inc["id"] == incident_id:
+            return inc
+    raise HTTPException(status_code=404, detail=f"Incident {incident_id} not found in Knowledge Graph")
+
 
