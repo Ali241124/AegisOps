@@ -1,5 +1,5 @@
 """Postmortem Exporter - Exports postmortems to Markdown and PDF formats."""
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, Optional, List, TYPE_CHECKING
 from datetime import datetime
 import os
 import json
@@ -8,6 +8,7 @@ import base64
 from .generator import Postmortem, PostmortemFormat, PostmortemSection, FactType
 
 # PDF/HTML generation imports - ReportLab
+# Import at module level for type annotations
 try:
     from reportlab.lib.pagesizes import letter
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -17,23 +18,9 @@ try:
     REPORTLAB_AVAILABLE = True
 except ImportError:
     REPORTLAB_AVAILABLE = False
-
-try:
-    from weasyprint import HTML, CSS
-    WEASYPRINT_AVAILABLE = True
-except ImportError:
-    WEASYPRINT_AVAILABLE = False
-
-# PDF/HTML generation imports - ReportLab
-try:
-    from reportlab.lib.pagesizes import letter
-    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-    from reportlab.lib.units import inch
-    from reportlab.lib import colors
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
-    REPORTLAB_AVAILABLE = True
-except ImportError:
-    REPORTLAB_AVAILABLE = False
+    # Create dummy class for type hints when reportlab not available
+    class ParagraphStyle:
+        pass
 
 try:
     from weasyprint import HTML, CSS
@@ -157,9 +144,6 @@ class PostmortemExporter:
 
         # Try reportlab
         try:
-            from reportlab.lib.pagesizes import letter
-            from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
-            from reportlab.lib.styles import getSampleStyleSheet
             self._export_pdf_reportlab(postmortem, pdf_path)
             return pdf_path
         except ImportError:
@@ -180,12 +164,7 @@ class PostmortemExporter:
 
     def _export_pdf_reportlab(self, postmortem: Postmortem, filepath: str) -> None:
         """Export using reportlab as fallback."""
-        from reportlab.lib.pagesizes import letter
-        from reportlab.lib.units import inch
-        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
-        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
         from reportlab.lib.enums import TA_LEFT, TA_CENTER
-        from reportlab.lib import colors
 
         doc = SimpleDocTemplate(
             filepath,
