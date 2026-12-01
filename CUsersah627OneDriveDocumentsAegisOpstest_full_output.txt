@@ -1,0 +1,56 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\ah627\AppData\Local\Programs\Python\Python311\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\ah627\OneDrive\Documents\AegisOps
+configfile: pyproject.toml
+plugins: anyio-4.15.1, langsmith-0.14.17, asyncio-1.4.1
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 180 items
+
+tests/test_ablation_and_synthetic.py::test_synthetic_incident_dataset_generator PASSED [  0%]
+tests/test_ablation_and_synthetic.py::test_ablation_study_engine PASSED  [  1%]
+tests/test_advanced_chaos.py::TestNetworkPartition::test_inject_network_partition_model PASSED [  1%]
+tests/test_advanced_chaos.py::TestNetworkPartition::test_inject_network_partition_chatbot PASSED [  2%]
+tests/test_advanced_chaos.py::TestNetworkPartition::test_inject_network_partition_both PASSED [  2%]
+tests/test_advanced_chaos.py::TestNetworkPartition::test_network_partition_in_status PASSED [  3%]
+tests/test_advanced_chaos.py::TestNetworkPartition::test_reset_clears_network_partition PASSED [  3%]
+tests/test_advanced_chaos.py::TestNetworkPartition::test_auto_heal_flag_reported PASSED [  4%]
+tests/test_advanced_chaos.py::TestNetworkPartition::test_no_auto_heal_when_duration_zero PASSED [  5%]
+tests/test_advanced_chaos.py::TestCascadingFailure::test_cascading_failure_returns_5_waves PASSED [  5%]
+tests/test_advanced_chaos.py::TestCascadingFailure::test_cascading_failure_wave_names PASSED [  6%]
+tests/test_advanced_chaos.py::TestCascadingFailure::test_cascading_failure_all_waves_injected PASSED [  6%]
+tests/test_advanced_chaos.py::TestCascadingFailure::test_cascading_active_flag_in_status PASSED [  7%]
+tests/test_advanced_chaos.py::TestCascadingFailure::test_cascading_active_reset PASSED [  7%]
+tests/test_advanced_chaos.py::TestNewChaosAPIEndpoints::test_chaos_inject_network_partition_endpoint PASSED [  8%]
+tests/test_advanced_chaos.py::TestNewChaosAPIEndpoints::test_chaos_inject_cascading_endpoint PASSED [  8%]
+tests/test_advanced_chaos.py::TestNewChaosAPIEndpoints::test_chaos_status_includes_new_fields PASSED [  9%]
+tests/test_advanced_chaos.py::TestNewChaosAPIEndpoints::test_chaos_reset_endpoint PASSED [ 10%]
+tests/test_advanced_chaos.py::TestAlertmanagerWebhook::test_webhook_accepts_firing_alert PASSED [ 10%]
+tests/test_advanced_chaos.py::TestAlertmanagerWebhook::test_webhook_accepts_resolved_alert PASSED [ 11%]
+tests/test_advanced_chaos.py::TestAlertmanagerWebhook::test_webhook_empty_alerts PASSED [ 11%]
+tests/test_advanced_chaos.py::TestAlertmanagerWebhook::test_critical_alert_triggers_autonomous_sweep PASSED [ 12%]
+tests/test_advanced_chaos.py::TestPrometheusAlertRules::test_alerts_file_exists PASSED [ 12%]
+tests/test_advanced_chaos.py::TestPrometheusAlertRules::test_alerts_file_valid_yaml PASSED [ 13%]
+tests/test_advanced_chaos.py::TestPrometheusAlertRules::test_alerts_file_has_expected_groups PASSED [ 13%]
+tests/test_advanced_chaos.py::TestPrometheusAlertRules::test_alerts_file_critical_alerts_present PASSED [ 14%]
+tests/test_advanced_chaos.py::TestPrometheusAlertRules::test_alertmanager_config_valid_yaml PASSED [ 15%]
+tests/test_advanced_features.py::test_copilot_chat_endpoint PASSED       [ 15%]
+tests/test_advanced_features.py::test_two_way_approval_workflow PASSED   [ 16%]
+tests/test_advanced_features.py::test_two_way_reject_workflow PASSED     [ 16%]
+tests/test_advanced_features.py::test_sse_telemetry_stream PASSED        [ 17%]
+tests/test_aegis_cli.py::test_aegis_api_client_in_process_fallback PASSED [ 17%]
+tests/test_aegis_cli.py::test_aegis_shell_status_command PASSED          [ 18%]
+tests/test_aegis_cli.py::test_aegis_shell_incidents_command PASSED       [ 18%]
+tests/test_aegis_cli.py::test_aegis_shell_chaos_and_traces_command PASSED [ 19%]
+tests/test_aegis_cli.py::test_aegis_shell_benchmark_command PASSED       [ 20%]
+tests/test_aegis_cli.py::test_aegis_shell_exit_command PASSED            [ 20%]
+tests/test_aegis_cli.py::test_cli_main_subcommands PASSED                [ 21%]
+tests/test_api_and_dashboard.py::test_full_system_health PASSED          [ 21%]
+tests/test_api_and_dashboard.py::test_dashboard_renders_cleanly PASSED   [ 22%]
+tests/test_api_and_dashboard.py::test_manual_evaluate_and_incident_reporting PASSED [ 22%]
+tests/test_audit_and_settings.py::test_audit_logs_endpoint PASSED        [ 23%]
+tests/test_audit_and_settings.py::test_get_and_update_settings PASSED    [ 23%]
+tests/test_autonomous_remediation.py::test_anomaly_detection_ml_drift PASSED [ 24%]
+tests/test_autonomous_remediation.py::test_safety_guardrails_prevent_unauthorized_and_destructive_actions PASSED [ 25%]
+tests/test_autonomous_remediation.py::test_model_chaos_and_remediation_lifecycle PASSED [ 25%]
+tests/test_benchmarks.py::test_latest_benchmark_metrics_endpoint 

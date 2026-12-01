@@ -1,5 +1,7 @@
-"""Supervisor Multi-Agent Incident Orchestrator with Semantic Memory, LLM Client, Audit Logging, and Notifications."""
-from typing import Dict, Any, Optional, Callable
+"""Supervisor Multi-Agent Incident Orchestrator with Semantic Memory, LLM Client, Audit Logging, Notifications,
+Predictive Incident Prevention, Canary Rollback Intelligence, and SLO/Error-Budget Intelligence."""
+from typing import Dict, Any, Optional, Callable, List
+from datetime import datetime
 from aegis_core.core.schema import (
     IncidentRecord, IncidentStatus, TargetDomain, IncidentSeverity
 )
@@ -17,6 +19,9 @@ from aegis_core.llm.client import LLMClient
 from aegis_core.audit.logger import AuditLogger
 from aegis_core.notifications.dispatcher import NotificationDispatcher
 from aegis_core.core.config import settings
+from aegis_core.prediction.incident_predictor import IncidentPredictor, Prediction, PredictionConfidence
+from aegis_core.rollback.canary_rollback import CanaryRollbackEngine, CanaryPhase
+from aegis_core.reliability.slo_engine import SLOEngine
 
 class IncidentSupervisorOrchestrator:
     def __init__(
@@ -28,7 +33,8 @@ class IncidentSupervisorOrchestrator:
         llm_client: Optional[LLMClient] = None,
         audit_logger: Optional[AuditLogger] = None,
         notification_dispatcher: Optional[NotificationDispatcher] = None,
-        dependency_graph: Optional = None
+        dependency_graph: Optional = None,
+        metrics_fetcher: Optional[Callable] = None
     ):
         self.safety_engine = SafetyGuardrailEngine(allow_autonomous_remediation=True)
         self.remediation_strategy_engine = RemediationStrategyEngine(memory_store or IncidentMemoryStore())
@@ -44,6 +50,19 @@ class IncidentSupervisorOrchestrator:
         self.execution_dispatcher = execution_dispatcher
         self.verification_fetcher = verification_fetcher
         self.sandbox = RemediationSandbox(dependency_graph)
+
+        # New enterprise features
+        self.incident_predictor = IncidentPredictor(memory_store or IncidentMemoryStore())
+        self.canary_rollback_engine = CanaryRollbackEngine(
+            executor=execution_dispatcher or self.remediation_executor.execute,
+            verifier=verification_fetcher,
+            cross_model_verifier=self.cross_model_verifier.verify_fleet_health if self.cross_model_verifier else None,
+            metrics_fetcher=metrics_fetcher
+        )
+        self.slo_engine = SLOEngine()
+
+        # Track ingested metrics for predictive prevention
+        self._last_metrics_ingestion: Dict[str, datetime] = {}
 
     def process_incident(self, incident: IncidentRecord) -> IncidentRecord:
         """Executes the closed-loop remediation lifecycle with full audit tracking, notifications, and OpenTelemetry tracing."""
@@ -361,3 +380,217 @@ class IncidentSupervisorOrchestrator:
             proposed_action = "restart_stateless_service"
             parameters = {}
             return root_cause, proposed_action, parameters
+
+    # =========================================================================
+    # PREDICTIVE INCIDENT PREVENTION
+    # =========================================================================
+
+    def ingest_service_metrics(
+        self,
+        service_id: str,
+        metrics: Dict[str, float],
+        timestamp: Optional[datetime] = None
+    ) -> List[Prediction]:
+        """Ingest metrics for predictive incident prevention.
+
+        This should be called periodically (e.g., every minute) with current
+        service metrics to enable real-time prediction.
+        """
+        self.incident_predictor.ingest_metrics(service_id, metrics, timestamp)
+        self._last_metrics_ingestion[service_id] = timestamp or datetime.utcnow()
+
+        # Return active predictions for this service
+        return self.incident_predictor.get_active_predictions(service_id)
+
+    def get_predictive_prevention_summary(self) -> Dict[str, Any]:
+        """Get summary of all active predictions across services."""
+        return self.incident_predictor.get_predictions_summary()
+
+    def check_and_act_on_predictions(self) -> List[Dict[str, Any]]:
+        """Check active predictions and trigger preventive actions for high-confidence ones.
+
+        This method should be called periodically (e.g., every 5 minutes) to
+        proactively act on predictions before incidents occur.
+        """
+        actions_taken = []
+        predictions = self.incident_predictor.get_active_predictions()
+
+        for prediction in predictions:
+            # Only act on HIGH or VERY_HIGH confidence predictions
+            if prediction.confidence in (PredictionConfidence.HIGH, PredictionConfidence.VERY_HIGH):
+                # Check if we've already acted on this prediction recently
+                # (In production, you'd track this in a persistent store)
+
+                # Create a preventive incident record
+                preventive_incident = self._create_preventive_incident(prediction)
+
+                # Process it through the normal pipeline but with preventive flag
+                result = self.process_incident(preventive_incident)
+
+                actions_taken.append({
+                    "prediction_id": prediction.prediction_id,
+                    "service_id": prediction.service_id,
+                    "prediction_type": prediction.prediction_type.value,
+                    "confidence": prediction.confidence.value,
+                    "risk_score": prediction.risk_score,
+                    "preventive_incident_id": result.id,
+                    "action_executed": result.action_executed,
+                    "status": result.status.value
+                })
+
+        return actions_taken
+
+    def _create_preventive_incident(self, prediction: Prediction) -> IncidentRecord:
+        """Create an incident record for preventive action."""
+        from aegis_core.core.schema import IncidentRecord, IncidentStatus, TargetDomain, IncidentSeverity
+        import uuid
+
+        # Map prediction type to domain
+        domain_map = {
+            "drift": TargetDomain.ML_MODEL,
+            "resource_exhaustion": TargetDomain.DATA_PIPELINE,
+            "latency_degradation": TargetDomain.GENERAL,
+            "error_rate_spike": TargetDomain.LLMOPS,
+            "cascading_failure": TargetDomain.GENERAL,
+            "capacity_saturation": TargetDomain.DATA_PIPELINE
+        }
+
+        domain = domain_map.get(prediction.prediction_type.value, TargetDomain.GENERAL)
+
+        # Create incident with PREVENTIVE prefix
+        incident = IncidentRecord(
+            id=f"PREVENTIVE-{prediction.prediction_id}",
+            domain=domain,
+            title=f"PREVENTIVE: {prediction.prediction_type.value.replace('_', ' ').title()} predicted for {prediction.service_id}",
+            description=(
+                f"Predictive prevention triggered. "
+                f"Prediction: {prediction.prediction_type.value} for {prediction.service_id}. "
+                f"Confidence: {prediction.confidence.value} ({prediction.confidence_score:.2f}). "
+                f"Predicted in {prediction.time_horizon_minutes} minutes. "
+                f"Evidence: {prediction.precursor_evidence}. "
+                f"Recommended actions: {prediction.recommended_actions}"
+            ),
+            severity=IncidentSeverity.WARNING,  # Lower severity for preventive
+            evidence={
+                "metrics_snapshot": {k: v.get("current", 0) for k, v in prediction.precursor_evidence.items()},
+                "predictive_prevention": True,
+                "prediction_id": prediction.prediction_id,
+                "recommended_actions": prediction.recommended_actions,
+                "target_service": prediction.service_id
+            },
+            status=IncidentStatus.DETECTED
+        )
+
+        return incident
+
+    # =========================================================================
+    # CANARY ROLLBACK INTELLIGENCE
+    # =========================================================================
+
+    async def execute_remediation_with_canary(
+        self,
+        incident: IncidentRecord
+    ) -> Dict[str, Any]:
+        """Execute remediation using canary rollback intelligence.
+
+        This replaces the direct execution in process_incident with gradual
+        canary deployment, verification at each step, and automatic rollback.
+        """
+        selected_strategy = incident.evidence.get("selected_remediation_strategy", {})
+        action_name = selected_strategy.get("action_name", "")
+        parameters = selected_strategy.get("parameters", {})
+        target_service = incident.evidence.get("target_service", "recommendation-service")
+
+        if not action_name:
+            return {"success": False, "error": "No action selected for canary execution"}
+
+        # Add incident context to parameters
+        canary_params = {
+            **parameters,
+            "incident_id": incident.id,
+            "target_service": target_service
+        }
+
+        result = await self.canary_rollback_engine.execute_with_canary(
+            action_name=action_name,
+            parameters=canary_params,
+            target_service=target_service,
+            incident_id=incident.id
+        )
+
+        return result
+
+    def get_canary_execution_status(self, execution_id: str) -> Optional[Dict[str, Any]]:
+        """Get status of a canary execution."""
+        return self.canary_rollback_engine.get_execution_status(execution_id)
+
+    def get_canary_execution_history(self, limit: int = 50) -> List[Dict[str, Any]]:
+        """Get canary execution history."""
+        return self.canary_rollback_engine.get_execution_history(limit)
+
+    # =========================================================================
+    # SLO / ERROR-BUDGET INTELLIGENCE
+    # =========================================================================
+
+    def register_slo_target(
+        self,
+        service_id: str,
+        slo_name: str,
+        target_percentage: float,
+        window_days: int = 30,
+        metric_query: str = "",
+        burn_rate_threshold: float = 2.0
+    ):
+        """Register an SLO target for a service."""
+        self.slo_engine.register_slo(
+            service_id=service_id,
+            slo_name=slo_name,
+            target_percentage=target_percentage,
+            window_days=window_days,
+            metric_query=metric_query,
+            burn_rate_threshold=burn_rate_threshold
+        )
+
+    def record_sli_measurement(
+        self,
+        service_id: str,
+        slo_name: str,
+        good_events: int,
+        total_events: int,
+        timestamp: Optional[datetime] = None
+    ):
+        """Record an SLI measurement for SLO tracking."""
+        self.slo_engine.record_sli(
+            service_id=service_id,
+            slo_name=slo_name,
+            good_events=good_events,
+            total_events=total_events,
+            timestamp=timestamp
+        )
+
+    def get_slo_status(self, service_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Get current SLO status for services."""
+        return self.slo_engine.get_error_budget_status(service_id)
+
+    def get_services_at_risk(self, threshold_percentage: float = 50.0) -> List[Dict[str, Any]]:
+        """Get services at risk of SLO breach."""
+        return self.slo_engine.get_services_at_risk(threshold_percentage)
+
+    def assess_incident_slo_impact(
+        self,
+        incident: IncidentRecord,
+        affected_services: List[str],
+        estimated_bad_events: int,
+        estimated_duration_minutes: int
+    ) -> Dict[str, Any]:
+        """Assess the impact of an incident on SLOs."""
+        return self.slo_engine.assess_incident_impact(
+            incident_id=incident.id,
+            affected_services=affected_services,
+            estimated_bad_events=estimated_bad_events,
+            estimated_duration_minutes=estimated_duration_minutes
+        )
+
+    def get_slo_preventive_recommendations(self) -> List[Dict[str, Any]]:
+        """Get SLO-based preventive recommendations."""
+        return self.slo_engine.get_preventive_recommendations()
