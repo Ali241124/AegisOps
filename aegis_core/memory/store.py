@@ -9,8 +9,11 @@ import re
 from datetime import datetime
 
 class IncidentMemoryStore:
-    """In-memory & persistent semantic incident store with TF-IDF cosine vector matching."""
-    
+    """In-memory & persistent semantic incident store with TF-IDF cosine vector matching.
+    Tracks both successful remediation actions and failed attempts with consequences
+    to avoid repeating failed fixes and inform strategy ranking.
+    """
+
     def __init__(self):
         self.incidents: List[Dict[str, Any]] = []
 
@@ -23,7 +26,9 @@ class IncidentMemoryStore:
             "description": incident_data.get("description", ""),
             "root_cause": incident_data.get("root_cause", ""),
             "action_executed": incident_data.get("action_executed", ""),
-            "verification_passed": incident_data.get("verification_passed", True),
+            "verification_passed": bool(incident_data.get("verification_passed", True)),
+            "error_message": incident_data.get("error_message", ""),
+            "consequences": incident_data.get("consequences", []),
             "recorded_at": datetime.utcnow().isoformat(),
             "corpus_text": f"{incident_data.get('domain')} {incident_data.get('title')} {incident_data.get('description')} {incident_data.get('root_cause')}".lower()
         }
@@ -77,16 +82,21 @@ class IncidentMemoryStore:
         incident_id: str,
         root_cause: str,
         action: str,
-        verification_result: bool
+        verification_result: bool,
+        error_message: str = "",
+        consequences: Optional[List[str]] = None
     ):
         """Adds or updates incident knowledge for continuous learning."""
+        consequences = consequences or []
         # Check if incident already exists
         for inc in self.incidents:
             if inc["id"] == incident_id:
                 inc["root_cause"] = root_cause
                 inc["action_executed"] = action
                 inc["verification_passed"] = verification_result
-                inc["corpus_text"] = f"{inc['domain']} {inc['title']} {inc['description']} {root_cause}".lower()
+                inc["error_message"] = error_message
+                inc["consequences"] = consequences
+                inc["corpus_text"] = f"{inc.get('domain', '')} {inc.get('title', '')} {inc.get('description', '')} {root_cause}".lower()
                 return
 
         # If not found, record as new incident
@@ -94,5 +104,7 @@ class IncidentMemoryStore:
             "id": incident_id,
             "root_cause": root_cause,
             "action_executed": action,
-            "verification_passed": verification_result
+            "verification_passed": verification_result,
+            "error_message": error_message,
+            "consequences": consequences
         })

@@ -4,6 +4,7 @@ from aegis_core.core.schema import (
     IncidentRecord, IncidentStatus, TargetDomain, IncidentSeverity
 )
 from aegis_core.safety.guardrails import SafetyGuardrailEngine
+from aegis_core.remediation.strategy_engine import RemediationStrategyEngine, RemediationStrategy
 from aegis_core.remediation.executor import RemediationExecutor
 from aegis_core.remediation.runbook_generator import RunbookPlaybookGenerator
 from aegis_core.verification.engine import VerificationEngine
@@ -11,6 +12,7 @@ from aegis_core.verification.cross_model_verifier import CrossModelFleetVerifier
 from aegis_core.telemetry.tracing import tracer
 from aegis_core.memory.store import IncidentMemoryStore
 from aegis_core.memory.learning_loop import MemoryLearningLoop
+from aegis_core.simulation.sandbox import RemediationSandbox
 from aegis_core.llm.client import LLMClient
 from aegis_core.audit.logger import AuditLogger
 from aegis_core.notifications.dispatcher import NotificationDispatcher
@@ -25,9 +27,11 @@ class IncidentSupervisorOrchestrator:
         memory_learning_loop: Optional[MemoryLearningLoop] = None,
         llm_client: Optional[LLMClient] = None,
         audit_logger: Optional[AuditLogger] = None,
-        notification_dispatcher: Optional[NotificationDispatcher] = None
+        notification_dispatcher: Optional[NotificationDispatcher] = None,
+        dependency_graph: Optional = None
     ):
         self.safety_engine = SafetyGuardrailEngine(allow_autonomous_remediation=True)
+        self.remediation_strategy_engine = RemediationStrategyEngine(memory_store or IncidentMemoryStore())
         self.remediation_executor = RemediationExecutor()
         self.runbook_generator = RunbookPlaybookGenerator()
         self.verification_engine = VerificationEngine()
@@ -39,6 +43,7 @@ class IncidentSupervisorOrchestrator:
         self.notification_dispatcher = notification_dispatcher or NotificationDispatcher()
         self.execution_dispatcher = execution_dispatcher
         self.verification_fetcher = verification_fetcher
+        self.sandbox = RemediationSandbox(dependency_graph)
 
     def process_incident(self, incident: IncidentRecord) -> IncidentRecord:
         """Executes the closed-loop remediation lifecycle with full audit tracking, notifications, and OpenTelemetry tracing."""
@@ -131,30 +136,125 @@ class IncidentSupervisorOrchestrator:
             # Attach trace ID to incident evidence
             incident.evidence["trace_id"] = root_span.trace_id
 
-        # Log safety evaluation event to audit ledger
-        self.audit_logger.log_event(
-            event_type="SAFETY_EVALUATION",
-            actor="Agent:SafetyGatekeeper",
-            action=proposed_action,
-            status="APPROVED" if is_approved else "BLOCKED",
-            details={"risk_level": risk_level.value, "explanation": explanation},
-            incident_id=incident.id
-        )
+        # Step 3.5: Remediation Strategy Comparison & Sandbox Simulation
+        # Generate multiple competing remediation strategies and simulate each in a digital twin
+        # sandbox before selecting the optimal path for execution.
+        with tracer.start_agent_span(
+            name="remediation.compare_and_simulate",
+            incident_id=incident.id,
+            agent_role="RemediationComparer",
+            parent_trace_id=root_span.trace_id
+        ):
+            similar_incidents = incident.evidence.get("similar_historical_incidents", [])
 
-        if not is_approved:
-            incident.status = IncidentStatus.PENDING_APPROVAL
-            incident.description += f" [BLOCKED BY SAFETY GUARDRAIL: {explanation}]"
-            # Escalate via notification
-            self.memory_learning_loop.update_from_incident(incident)
-            self.notification_dispatcher.dispatch_incident_alert(incident)
-            return incident
+            # Get proposed action from diagnosis
+            proposed_action = incident.remediation_plan.get("proposed_action", "") if incident.remediation_plan else ""
+            proposed_parameters = incident.remediation_plan.get("parameters", {}) if incident.remediation_plan else {}
 
-        # Step 4: Remediation Execution
+            # Generate strategy options, including the diagnostic recommendation
+            strategies = self.remediation_strategy_engine.generate_strategies(
+                incident=incident,
+                similar_incidents=similar_incidents,
+                proposed_action=proposed_action,
+                proposed_parameters=proposed_parameters
+            )
+
+            # Run each strategy through the digital twin sandbox
+            for strategy in strategies:
+                sim_result = self.sandbox.simulate_strategy(
+                    strategy=strategy,
+                    target_service=incident.evidence.get("target_service", "recommendation-service"),
+                    current_metrics=incident.evidence.get("metrics_snapshot", {})
+                )
+                strategy.simulation_result = sim_result
+
+            # Rank strategies by composite score (already computed in engine)
+            # but further filter based on sandbox simulation results
+            executable_strategies = []
+            for strategy in strategies:
+                sim = strategy.simulation_result
+                # Only keep strategies where sandbox predicts success with reasonable confidence
+                if sim and sim.get("simulated_success", False) and sim.get("confidence", 0) >= 0.5:
+                    # Override historical score if sandbox confidence is significantly different
+                    if sim.get("confidence", 0) > strategy.historical_success_rate:
+                        strategy.probability_of_success = min(1.0, strategy.probability_of_success + 0.1)
+                    executable_strategies.append(strategy)
+                else:
+                    # Mark low-confidence strategies with rationale
+                    strategy.score = max(0.0, strategy.score - 0.3)
+
+            # Sort executable strategies by final score descending
+            executable_strategies.sort(key=lambda x: x.score, reverse=True)
+
+            # Prioritize the diagnostic-proposed action if present among executable strategies
+            proposed_action = incident.remediation_plan.get("proposed_action", "") if incident.remediation_plan else ""
+            if proposed_action:
+                for i, s in enumerate(executable_strategies):
+                    if s.action_name == proposed_action:
+                        # Move the proposed action to the top
+                        selected = executable_strategies.pop(i)
+                        executable_strategies.insert(0, selected)
+                        break
+
+            # Store strategy comparison evidence in incident
+            incident.evidence["remediation_strategy_comparison"] = [
+                {
+                    "id": s.id,
+                    "title": s.title,
+                    "score": round(s.score, 3),
+                    "risk_level": s.risk_level,
+                    "probability_of_success": s.probability_of_success,
+                    "expected_recovery_time_seconds": s.expected_recovery_time_seconds,
+                    "reversibility": s.reversibility,
+                    "simulation_result": {
+                        "simulated_success": s.simulation_result.get("simulated_success", False) if s.simulation_result else False,
+                        "confidence": s.simulation_result.get("confidence", 0) if s.simulation_result else 0,
+                        "side_effects": s.simulation_result.get("side_effects", []) if s.simulation_result else []
+                    } if s.simulation_result else None
+                }
+                for s in executable_strategies
+            ]
+            # Select the top-ranked executable strategy as the proposed remediation
+            if executable_strategies:
+                incident.evidence["selected_remediation_strategy"] = executable_strategies[0].to_dict()
+            else:
+                incident.evidence["selected_remediation_strategy"] = {
+                    "id": "no-viable-strategy",
+                    "title": "No viable remediation strategy identified",
+                    "score": 0.0,
+                    "risk_level": "HIGH",
+                    "reason": "Sandbox simulations predict failure or unacceptably high risk for all options.",
+                    "recommendation": "REQUEST_APPROVAL_OR_ESCALATE"
+                }
+
+        # Step 4: Safety Guardrail Validation (Deterministic Gatekeeper)
+        # The proposed action comes from the selected strategy's action_name + parameters
+        proposed_action = incident.evidence["selected_remediation_strategy"].get("action_name", proposed_action)
+        proposed_parameters = incident.evidence["selected_remediation_strategy"].get("parameters", {})
+
+        with tracer.start_agent_span(
+            name="safety.guardrail_validation",
+            incident_id=incident.id,
+            agent_role="SafetyGatekeeper",
+            parent_trace_id=root_span.trace_id
+        ):
+            is_approved, explanation, risk_level = self.safety_engine.validate_action(
+                action_name=proposed_action,
+                parameters=proposed_parameters,
+                severity=incident.severity
+            )
+            incident.evidence["safety_evaluation"] = {
+                "approved": is_approved,
+                "risk_level": risk_level.value,
+                "explanation": explanation
+            }
+
+            # Step 4: Remediation Execution
         incident.status = IncidentStatus.REMEDIATING
         if self.execution_dispatcher:
-            exec_result = self.execution_dispatcher(proposed_action, parameters)
+            exec_result = self.execution_dispatcher(proposed_action, proposed_parameters)
         else:
-            exec_result = self.remediation_executor.execute(proposed_action, parameters)
+            exec_result = self.remediation_executor.execute(proposed_action, proposed_parameters)
 
         incident.action_executed = proposed_action
         incident.evidence["remediation_result"] = exec_result

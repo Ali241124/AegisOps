@@ -239,6 +239,146 @@ def get_detailed_impact(failed_node_id: str):
     """Get detailed impact analysis including paths."""
     return dependency_graph.get_impacted_services(failed_node_id)
 
+@app.post("/api/v1/remediation/impact-assessment")
+def get_remediation_impact_assessment(request: dict):
+    """Get blast radius prediction and impact assessment before executing remediation.
+
+    Args:
+        request: {
+            "failed_service_id": str,       # Service that has the incident
+            "remediation_action": str,      # Proposed remediation action (restart, rollback, scale, fallback, etc.)
+            "parameters": dict              # Optional parameters for the remediation
+        }
+
+    Returns:
+        {
+            "affected_services": [...],     # Services that will be impacted
+            "estimated_risk": "LOW|MEDIUM|HIGH|CRITICAL",
+            "dependencies": [...],          # Dependency chain details
+            "rollback_options": [...],      # Available rollback strategies
+            "recommendation": "proceed|caution|abort",
+            "confidence": float,            # Confidence in assessment
+            "cascade_risk": "LOW|MEDIUM|HIGH",
+            "estimated_recovery_time_seconds": float
+        }
+    """
+    failed_service_id = request.get("failed_service_id")
+    remediation_action = request.get("remediation_action", "restart")
+    parameters = request.get("parameters", {})
+
+    if not failed_service_id:
+        raise HTTPException(status_code=400, detail="failed_service_id is required")
+
+    # Get impact analysis from dependency graph
+    impact = dependency_graph.get_impacted_services(failed_service_id)
+    analyzer_result = analyzer.analyze_failure(failed_service_id)
+
+    # Build affected services list
+    affected_services = []
+    for svc_id, details in impact.get("impact_details", {}).items():
+        affected_services.append({
+            "service_id": svc_id,
+            "service_name": details.get("service", svc_id),
+            "impact_severity": "HIGH" if details.get("critical_path_count", 0) > 0 else "MEDIUM",
+            "path_count": details.get("path_count", 0),
+            "critical_path_count": details.get("critical_path_count", 0),
+            "shortest_path_length": details.get("shortest_path_length", 0),
+            "current_status": details.get("status", "unknown"),
+        })
+
+    # Estimate risk based on cascade risk and number of affected services
+    cascade_risk = impact.get("cascade_risk", "LOW")
+    total_downstream = impact.get("total_downstream_impacted", 0)
+
+    if cascade_risk == "HIGH" or total_downstream > 10:
+        estimated_risk = "CRITICAL"
+    elif cascade_risk == "MEDIUM" or total_downstream > 5:
+        estimated_risk = "HIGH"
+    elif total_downstream > 2:
+        estimated_risk = "MEDIUM"
+    else:
+        estimated_risk = "LOW"
+
+    # Build dependency chain
+    dependencies = []
+    for svc_id in impact.get("impact_details", {}).keys():
+        upstream = dependency_graph.get_upstream_services(svc_id, max_depth=3)
+        for up_id in upstream:
+            node = dependency_graph.get_node(up_id)
+            if node:
+                dependencies.append({
+                    "source": up_id,
+                    "source_name": node.name,
+                    "target": svc_id,
+                    "type": "depends_on",
+                })
+
+    # Generate rollback options based on remediation action
+    rollback_options = []
+    if remediation_action == "restart":
+        rollback_options = [
+            {"strategy": "graceful_shutdown", "description": "Graceful shutdown with connection draining", "estimated_time_seconds": 30},
+            {"strategy": "previous_version_rollback", "description": "Rollback to previous deployment version", "estimated_time_seconds": 120},
+        ]
+    elif remediation_action == "rollback":
+        rollback_options = [
+            {"strategy": "forward_rollback", "description": "Deploy fixed version forward", "estimated_time_seconds": 60},
+        ]
+    elif remediation_action == "scale":
+        rollback_options = [
+            {"strategy": "scale_down", "description": "Scale back to original replica count", "estimated_time_seconds": 45},
+        ]
+    elif remediation_action == "fallback":
+        rollback_options = [
+            {"strategy": "disable_fallback", "description": "Disable fallback and return to primary", "estimated_time_seconds": 15},
+        ]
+    else:
+        rollback_options = [
+            {"strategy": "manual_intervention", "description": "Manual rollback required", "estimated_time_seconds": 300},
+        ]
+
+    # Determine recommendation
+    if estimated_risk == "CRITICAL":
+        recommendation = "abort"
+        confidence = 0.9
+    elif estimated_risk == "HIGH":
+        recommendation = "caution"
+        confidence = 0.75
+    elif estimated_risk == "MEDIUM":
+        recommendation = "caution"
+        confidence = 0.85
+    else:
+        recommendation = "proceed"
+        confidence = 0.95
+
+    # Estimate recovery time based on remediation action and cascade risk
+    base_recovery = {
+        "restart": 30,
+        "rollback": 120,
+        "scale": 45,
+        "fallback": 15,
+        "circuit_breaker": 10,
+    }.get(remediation_action, 60)
+
+    cascade_multiplier = {"LOW": 1.0, "MEDIUM": 1.5, "HIGH": 2.5, "CRITICAL": 4.0}.get(cascade_risk, 1.0)
+    estimated_recovery_time = base_recovery * cascade_multiplier
+
+    return {
+        "affected_services": affected_services,
+        "estimated_risk": estimated_risk,
+        "dependencies": dependencies,
+        "rollback_options": rollback_options,
+        "recommendation": recommendation,
+        "confidence": confidence,
+        "cascade_risk": cascade_risk,
+        "estimated_recovery_time_seconds": estimated_recovery_time,
+        "failed_service": {
+            "service_id": failed_service_id,
+            "service_name": dependency_graph.get_node(failed_service_id).name if dependency_graph.get_node(failed_service_id) else failed_service_id,
+        },
+        "remediation_action": remediation_action,
+    }
+
 @app.get("/api/v1/dependency-graph/health")
 def get_all_health_scores():
     """Get health scores for all services."""

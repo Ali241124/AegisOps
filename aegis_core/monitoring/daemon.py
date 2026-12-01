@@ -11,7 +11,7 @@ from aegis_core.anomaly_detection.engine import AnomalyDetector
 from aegis_core.agents.orchestrator import IncidentSupervisorOrchestrator
 from aegis_core.core.schema import IncidentRecord, IncidentStatus
 from aegis_core.core.config import settings
-from aegis_core.change_tracking.tracker import ChangeTracker
+from aegis_core.change_tracking.tracker import ChangeTracker, ChangeRecord
 
 class AutonomousMonitoringDaemon:
     def __init__(self, orchestrator: IncidentSupervisorOrchestrator, poll_interval_sec: float = 3.0):
