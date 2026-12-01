@@ -7,7 +7,7 @@ import base64
 
 from .generator import Postmortem, PostmortemFormat, PostmortemSection, FactType
 
-# PDF/HTML generation imports
+# PDF/HTML generation imports - ReportLab
 try:
     from reportlab.lib.pagesizes import letter
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -24,7 +24,7 @@ try:
 except ImportError:
     WEASYPRINT_AVAILABLE = False
 
-# PDF/HTML generation imports
+# PDF/HTML generation imports - ReportLab
 try:
     from reportlab.lib.pagesizes import letter
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
