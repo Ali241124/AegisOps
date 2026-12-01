@@ -20,6 +20,10 @@ from aegis_core.audit.logger import AuditLogger
 from aegis_core.notifications.dispatcher import NotificationDispatcher
 from aegis_core.core.config import settings
 from aegis_core.prediction.incident_predictor import IncidentPredictor, Prediction, PredictionConfidence
+from aegis_core.investigation.engine import InvestigationEngine
+from aegis_core.postmortem.generator import PostmortemGenerator
+from aegis_core.postmortem.exporter import PostmortemExporter
+from aegis_core.copilot.engine import IncidentAICopilot
 from aegis_core.rollback.canary_rollback import CanaryRollbackEngine, CanaryPhase
 from aegis_core.reliability.slo_engine import SLOEngine
 
@@ -51,7 +55,7 @@ class IncidentSupervisorOrchestrator:
         self.verification_fetcher = verification_fetcher
         self.sandbox = RemediationSandbox(dependency_graph)
 
-        # New enterprise features
+        # New enterprise features - Investigation, Postmortem, Copilot engines
         self.incident_predictor = IncidentPredictor(memory_store or IncidentMemoryStore())
         self.canary_rollback_engine = CanaryRollbackEngine(
             executor=execution_dispatcher or self.remediation_executor.execute,
